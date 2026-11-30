@@ -44,3 +44,20 @@ doc_events = {
         ),
     },
 }
+
+
+
+
+# ==========================================
+# TASK MANAGEMENT APP - DESKTOP CONFIGURATION
+# ==========================================
+
+add_to_apps_screen = [
+    {
+        "name": "task_custom_app",
+        "logo": "/assets/task_custom_app/images/task_management.png",
+        "title": "Task Management",
+        "route": "/desk/task-management",
+        "sequence_id": 30,
+    }
+]
