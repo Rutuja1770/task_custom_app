@@ -14,6 +14,10 @@ frappe.ui.form.on("Task", {
         calculate_delay(frm);
     },
 
+    custom_task_status(frm) {
+        mark_completed_when_closed(frm);
+    },
+
     project(frm) {
         set_customer_field(frm);
     },
@@ -42,6 +46,18 @@ function set_priority_from_status(frm) {
         if (frm.doc.custom_task_priority !== "Completed") {
             frm.set_value("custom_task_priority", "Completed");
         }
+    }
+}
+
+// ====================================
+// Auto-complete Task when Progress Status = Closed
+// ====================================
+
+function mark_completed_when_closed(frm) {
+    const value = (frm.doc.custom_task_status || "").trim().toLowerCase();
+
+    if (value === "closed" && frm.doc.status !== "Completed") {
+        frm.set_value("status", "Completed");
     }
 }
 

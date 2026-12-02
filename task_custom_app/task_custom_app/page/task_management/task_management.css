@@ -2343,6 +2343,37 @@
     white-space: nowrap;
 }
 
+.quick-kpi-add {
+    margin-left: auto;
+    flex: 0 0 auto;
+    align-self: flex-start;
+    padding: 7px 12px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--indigo);
+    color: #fff;
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    line-height: 1;
+    white-space: nowrap;
+    cursor: pointer;
+    box-shadow: var(--shadow-xs);
+    transition: background 0.15s ease, box-shadow 0.15s ease;
+}
+
+.quick-kpi-add:hover,
+.quick-kpi-add:focus {
+    background: #4338ca;
+    color: #fff;
+    box-shadow: var(--shadow-sm);
+}
+
+.quick-kpi-add:focus-visible {
+    outline: 2px solid var(--indigo);
+    outline-offset: 2px;
+}
+
 .quick-kpi-value {
     color: var(--navy);
     font-size: 30px;
@@ -2382,4 +2413,115 @@
     .quick-kpi-row {
         grid-template-columns: 1fr;
     }
+}
+
+/* =========================================================
+   DESK SIDEBAR: moved Task navigation + navy theme
+   (scoped to this page via body.task-navy-sidebar)
+   ========================================================= */
+
+body.task-navy-sidebar .body-sidebar {
+    background:
+        radial-gradient(1200px 600px at -10% -10%, rgba(99, 102, 241, 0.35), transparent 55%),
+        linear-gradient(170deg, #0a1c33 0%, #0f2744 55%, #16345c 100%);
+    border-right-color: rgba(255, 255, 255, 0.08);
+    --ink-gray-8: #e2e8f0;
+    --ink-gray-7: #cbd5e1;
+    --ink-gray-6: #cbd5e1;
+    --ink-gray-5: #94a3b8;
+    --sidebar-hover-color: rgba(255, 255, 255, 0.08);
+    --sidebar-active-color: rgba(255, 255, 255, 0.1);
+    --sidebar-border-color: rgba(255, 255, 255, 0.08);
+    --divider-color: rgba(255, 255, 255, 0.1);
+}
+
+body.task-navy-sidebar .body-sidebar .standard-sidebar-item .item-anchor,
+body.task-navy-sidebar .body-sidebar .standard-sidebar-label,
+body.task-navy-sidebar .body-sidebar .sidebar-item-label,
+body.task-navy-sidebar .body-sidebar .sidebar-user-button,
+body.task-navy-sidebar .body-sidebar .sidebar-user-button span,
+body.task-navy-sidebar .body-sidebar .onboarding-sidebar,
+body.task-navy-sidebar .body-sidebar .onboarding-sidebar span {
+    color: #e2e8f0;
+}
+
+body.task-navy-sidebar .body-sidebar .standard-sidebar-label,
+body.task-navy-sidebar .body-sidebar .text-secondary {
+    color: #94a3b8 !important;
+}
+
+body.task-navy-sidebar .body-sidebar .divider {
+    border-top-color: rgba(255, 255, 255, 0.1);
+}
+
+body.task-navy-sidebar .body-sidebar .standard-sidebar-item:not(.active-sidebar):has(a:not(.section-break)):hover {
+    background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Moved task navigation group */
+#task-page-nav {
+    margin-top: 8px;
+    width: 100%;
+}
+
+#task-page-nav .standard-sidebar-label {
+    padding: 8px 10px 4px;
+    margin: 0 0 4px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(148, 163, 184, 0.9);
+}
+
+#task-page-nav .task-nav-item {
+    display: flex;
+    width: 100%;
+}
+
+#task-page-nav .task-nav-item[hidden] {
+    display: none !important;
+}
+
+#task-page-nav .task-nav-item .item-anchor {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: #e2e8f0;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background 0.16s ease, color 0.16s ease;
+}
+
+#task-page-nav .task-nav-item .item-anchor:hover {
+    background: rgba(255, 255, 255, 0.08);
+    color: #ffffff;
+}
+
+#task-page-nav .task-nav-item.active .item-anchor {
+    background: linear-gradient(135deg, #6366f1, #4f46e5);
+    color: #ffffff;
+    font-weight: 600;
+    box-shadow: 0 6px 16px rgba(79, 70, 229, 0.35);
+}
+
+#task-page-nav .sidebar-item-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+}
+
+#task-page-nav .sidebar-item-icon svg {
+    width: 17px;
+    height: 17px;
+}
+
+#task-page-nav .sidebar-item-label {
+    font-size: 13px;
 }

@@ -36,7 +36,7 @@ function can_view_all_tasks() {
 
 
 function set_active_menu(el) {
-    $(".custom-sidebar .menu-item").removeClass("active");
+    $("#task-page-nav .task-nav-item").removeClass("active");
     $(el).addClass("active");
 }
 
@@ -77,32 +77,6 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
     const $main = $(page.main);
     $main.empty();
     $main.html(`<div class="enterprise-layout">
-
-            <aside class="custom-sidebar">
-                <div class="sidebar-logo">
-                    <h3>📋 Task Management</h3>
-                </div>
-
-                <div class="sidebar-menu">
-                    <div class="menu-item active" id="dashboard-link">
-                        📊 Dashboard
-                    </div>
-                    <div class="menu-item" id="my-task-link">
-                        ✅ My Tasks
-                    </div>
-                    <div class="menu-item" id="team-task-link" hidden>
-                        👥 Team Tasks
-                    </div>
-                    ${can_view_all_tasks() ? `
-                        <div class="menu-item" id="all-task-link">
-                            📋 All Tasks
-                        </div>
-                    ` : ""}
-                    <div class="menu-item" id="timesheet-link">
-                        ⏱️ Timesheet
-                    </div>
-                </div>
-            </aside>
 
             <main class="enterprise-dashboard">
 
@@ -194,6 +168,11 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
                                         Projects in your scope
                                     </div>
                                 </div>
+                                <button type="button" class="quick-kpi-add"
+                                        id="qp-add-project"
+                                        title="Create a new project">
+                                    + New Project
+                                </button>
                             </div>
                             <div class="quick-kpi-value" id="qp-projects-count">0</div>
                             <div class="quick-kpi-footer">
@@ -560,40 +539,9 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
     });
 
 
-    // MY TASKS — in-page table tab
-    $main.on("click", "#my-task-link", function () {
-        set_active_menu(this);
-        switch_task_tab("my");
-    });
-
-    // TEAM TASKS — in-page table tab
-    $main.on("click", "#team-task-link", function () {
-        set_active_menu(this);
-        switch_task_tab("team");
-    });
-
-    // ALL TASKS — role-gated in-page table tab
-    $main.on("click", "#all-task-link", function () {
-        if (!can_view_all_tasks()) {
-            frappe.msgprint(
-                "You are not permitted to view All Tasks."
-            );
-            return;
-        }
-
-        set_active_menu(this);
-        switch_task_tab("all");
-    });
-
-
-    $main.on("click", "#dashboard-link", function () {
-        frappe.set_route("task-management");
-    });
-
-    // TIMESHEET — ERPNext Timesheet list
-    $main.on("click", "#timesheet-link", function () {
-        frappe.set_route("List", "Timesheet");
-    });
+    // Sidebar nav (Dashboard / My Tasks / Team Tasks / All Tasks / Timesheet)
+    // is rendered inside the desk left sidebar; its clicks are bound in
+    // bind_task_nav_clicks().
 
 
     $main.on("change", "#delay-filter", function () {
@@ -647,8 +595,13 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
         set_employee_days($(this).val());
     });
 
-    // Quick KPI cards: toggle My Projects / Available Employees panels
+    // Quick KPI cards: My Projects opens its own screen; the rest toggle panels
     $main.on("click", ".quick-kpi-card", function () {
+        if (this.id === "qp-my-projects") {
+            frappe.set_route("my-projects");
+            return;
+        }
+
         toggle_quick_panel(this);
     });
 
@@ -657,6 +610,16 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
             e.preventDefault();
             $(this).trigger("click");
         }
+    });
+
+    // My Projects KPI: create a new project without toggling the panel
+    $main.on("click", "#qp-add-project", function (e) {
+        e.stopPropagation();
+        frappe.new_doc("Project");
+    });
+
+    $main.on("keydown", "#qp-add-project", function (e) {
+        e.stopPropagation();
     });
 
 
@@ -714,9 +677,135 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
 
     load_dashboard_filter_options();
 
+    install_task_sidebar_nav();
+
     load_dashboard_context(function () {
         refresh_dashboard();
     });
+};
+
+
+// =========================================================
+// DESK SIDEBAR: moved Task navigation + navy theme
+// =========================================================
+
+
+const TASK_NAV_ICONS = {
+    dashboard:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>',
+    my: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>',
+    team: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.4"/><path d="M3.5 19a5.5 5.5 0 0 1 11 0"/><path d="M15 19a4 4 0 0 1 6 0"/></svg>',
+    all: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4h6v3H9z"/><line x1="8" y1="11" x2="16" y2="11"/><line x1="8" y1="15" x2="14" y2="15"/></svg>',
+    timesheet:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'
+};
+
+
+function install_task_sidebar_nav(retry) {
+    retry = retry || 0;
+
+    const $items = $(".body-sidebar .sidebar-items");
+    if (!$items.length) {
+        if (retry < 40) {
+            setTimeout(() => install_task_sidebar_nav(retry + 1), 100);
+        }
+        return;
+    }
+
+    document.body.classList.add("task-navy-sidebar");
+
+    $("#task-page-nav").remove();
+    $items.append(build_task_nav_html());
+
+    bind_task_nav_clicks();
+    sync_nav_link_visibility();
+}
+
+
+function build_task_nav_html() {
+    const item = (id, key, label, extra) => `
+        <div class="standard-sidebar-item task-nav-item${extra && extra.active ? " active" : ""}" id="${id}"${extra && extra.hidden ? " hidden" : ""}>
+            <a class="item-anchor">
+                <span class="sidebar-item-icon">${TASK_NAV_ICONS[key]}</span>
+                <span class="sidebar-item-label">${__(label)}</span>
+            </a>
+        </div>`;
+
+    let html = '<div class="standard-sidebar-section" id="task-page-nav">';
+    html += `<div class="standard-sidebar-label">${__("Task Management")}</div>`;
+    html += item("dashboard-link", "dashboard", "Dashboard", { active: true });
+    html += item("my-task-link", "my", "My Tasks");
+    html += item("team-task-link", "team", "Team Tasks", { hidden: true });
+    if (can_view_all_tasks()) {
+        html += item("all-task-link", "all", "All Tasks");
+    }
+    html += item("timesheet-link", "timesheet", "Timesheet");
+    html += "</div>";
+    return html;
+}
+
+
+function bind_task_nav_clicks() {
+    const $doc = $(document);
+    $doc.off("click.tasknav");
+
+    $doc.on("click.tasknav", "#my-task-link", function () {
+        set_active_menu(this);
+        switch_task_tab("my");
+    });
+
+    $doc.on("click.tasknav", "#team-task-link", function () {
+        set_active_menu(this);
+        switch_task_tab("team");
+    });
+
+    $doc.on("click.tasknav", "#all-task-link", function () {
+        if (!can_view_all_tasks()) {
+            frappe.msgprint("You are not permitted to view All Tasks.");
+            return;
+        }
+
+        set_active_menu(this);
+        switch_task_tab("all");
+    });
+
+    $doc.on("click.tasknav", "#dashboard-link", function () {
+        frappe.set_route("task-management");
+    });
+
+    $doc.on("click.tasknav", "#timesheet-link", function () {
+        // Open the dedicated "My Timesheets" screen.
+        frappe.set_route("my-timesheets");
+    });
+}
+
+
+function sync_nav_link_visibility() {
+    if (dashboard_context && dashboard_context.can_view_team) {
+        $("#team-task-link").prop("hidden", false);
+    }
+    if (dashboard_context && dashboard_context.can_view_all) {
+        $("#all-task-link").prop("hidden", false);
+    }
+}
+
+
+if (!window.__taskSidebarRouterBound) {
+    window.__taskSidebarRouterBound = true;
+
+    frappe.router.on("change", function () {
+        if (frappe.get_route()[0] === "task-management") {
+            install_task_sidebar_nav();
+        } else {
+            document.body.classList.remove("task-navy-sidebar");
+            $("#task-page-nav").remove();
+        }
+    });
+}
+
+
+frappe.pages["task-management"].on_page_show = function () {
+    install_task_sidebar_nav();
 };
 
 
@@ -909,6 +998,10 @@ function load_my_projects() {
         dashboard_context.can_view_all;
 
     $("#qp-my-projects").prop("hidden", !show_section);
+    $("#qp-add-project").prop(
+        "hidden",
+        !frappe.model.can_create("Project")
+    );
 
     if (!show_section) {
         $("#my-projects-panel").prop("hidden", true);

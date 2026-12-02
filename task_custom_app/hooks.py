@@ -13,13 +13,19 @@ after_migrate = [
     "task_custom_app.patches.add_project_lead_field.execute",
     "task_custom_app.patches.add_hr_field_on_project.execute",
     "task_custom_app.patches.backfill_completed_by.execute",
+    "task_custom_app.patches.add_activity_log_fields.execute",
 ]
 
 
 
 
 doctype_js = {
-    "Task": "public/js/task_custom.js",
+    "Task": [
+        "public/js/task_custom.js",
+        "public/js/task.js",
+        "public/js/task_progress.js",
+        "public/js/task_activity_log.js",
+    ],
     "Project": "public/js/project_custom.js"
 }
 

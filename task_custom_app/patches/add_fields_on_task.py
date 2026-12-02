@@ -52,7 +52,7 @@ def execute():
         {
             "fieldname": "custom_task_status",
             "fieldtype": "Link",
-            "label": "Task Status",
+            "label": "Progress Status",
             "options": "Status",
             "insert_after": "task_status_column",
         },
