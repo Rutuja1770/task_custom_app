@@ -544,7 +544,8 @@ frappe.pages["my-timesheets"].on_page_load = function (wrapper) {
     const page = frappe.ui.make_app_page({
         parent: wrapper,
         title: "My Timesheets",
-        single_column: true
+        single_column: true,
+        hide_sidebar: true
     });
 
     $(page.main).html(mt_shell_html());

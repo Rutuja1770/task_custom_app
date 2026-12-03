@@ -422,7 +422,9 @@
 #filter-project,
 #filter-employee,
 #filter-status,
-#filter-priority {
+#filter-priority,
+#filter-from-date,
+#filter-to-date {
     display: block !important;
     width: 100% !important;
     min-width: 0 !important;
@@ -442,7 +444,9 @@
 }
 
 .dashboard-filters select:focus,
-.dashboard-filters select:focus-visible {
+.dashboard-filters select:focus-visible,
+#filter-from-date:focus,
+#filter-to-date:focus {
     border-color: var(--indigo-light) !important;
     outline: none !important;
     box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15) !important;
@@ -465,7 +469,7 @@
 
 .kpi-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 16px;
     width: 100%;
     margin-bottom: 20px;
@@ -601,6 +605,20 @@
     background: linear-gradient(180deg, #34D399, #0D9488);
 }
 
+.kpi-card.blue {
+    border-color: #BAE6FD;
+    background: linear-gradient(160deg, #FFFFFF 30%, #F0F9FF 100%);
+}
+
+.kpi-card.blue::before {
+    background: linear-gradient(90deg, #38BDF8, #0284C7);
+}
+
+.kpi-card.blue .metric-kpi-accent,
+.kpi-card.blue .metric-kpi-icon {
+    background: linear-gradient(180deg, #38BDF8, #0284C7);
+}
+
 /* =========================================================
    METRIC KPI CARDS (premium — matches Upcoming card style)
    ========================================================= */
@@ -698,6 +716,10 @@
 
 .metric-kpi-value.metric-success {
     color: var(--teal);
+}
+
+.metric-kpi-value.metric-today {
+    color: #0284C7;
 }
 
 .metric-kpi-footer {
@@ -1389,6 +1411,7 @@
     }
 
     .kpi-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
         gap: 12px;
     }
 
@@ -2456,6 +2479,14 @@ body.task-navy-sidebar .body-sidebar .divider {
 
 body.task-navy-sidebar .body-sidebar .standard-sidebar-item:not(.active-sidebar):has(a:not(.section-break)):hover {
     background-color: rgba(255, 255, 255, 0.08);
+}
+
+/* Keep only the Task Management navigation in this sidebar: hide the
+   standard Search/Notification items and the auto-generated module links
+   (Status, Pages, etc.). Scoped to this page, so other sidebars are intact. */
+body.task-navy-sidebar .body-sidebar .standard-items-sections,
+body.task-navy-sidebar .body-sidebar .sidebar-items > .sidebar-item-container {
+    display: none !important;
 }
 
 /* Moved task navigation group */

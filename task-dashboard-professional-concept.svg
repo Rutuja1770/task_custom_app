@@ -1,0 +1,307 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1180" viewBox="0 0 1600 1180" role="img" aria-labelledby="title description">
+  <title id="title">Modern task management dashboard concept</title>
+  <desc id="description">A modern role-aware task dashboard with a soft violet navigation rail, clear task summaries, charts, deadlines, and a task table.</desc>
+  <defs>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="130%">
+      <feDropShadow dx="0" dy="5" stdDeviation="10" flood-color="#4B4C88" flood-opacity=".08"/>
+    </filter>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6D5CE8"/>
+      <stop offset="1" stop-color="#4B62DC"/>
+    </linearGradient>
+    <linearGradient id="brandSoft" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F0EDFF"/>
+      <stop offset="1" stop-color="#E9F0FF"/>
+    </linearGradient>
+    <style>
+      text { font-family: Inter, "Segoe UI", Arial, sans-serif; }
+      .label { font-size: 13px; fill: #596B7D; }
+      .muted { font-size: 11px; fill: #7D8B99; }
+      .title { font-size: 16px; font-weight: 700; fill: #203449; }
+      .smallcaps { font-size: 10px; font-weight: 700; letter-spacing: 1.1px; }
+    </style>
+  </defs>
+
+  <rect width="1600" height="1180" fill="#F7F8FC"/>
+  <rect width="238" height="1180" fill="#F3F2FB"/>
+  <rect x="238" width="1362" height="1180" fill="#F7F8FC"/>
+  <ellipse cx="1450" cy="96" rx="300" ry="210" fill="#F0EDFF" opacity=".7"/>
+  <line x1="238" y1="0" x2="238" y2="1180" stroke="#E8E7F0"/>
+
+  <rect x="24" y="24" width="38" height="38" rx="12" fill="url(#brand)"/>
+  <path d="M35 44l6 6 11-13" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="74" y="42" font-size="14" font-weight="700" fill="#252641">Task Custom App</text>
+  <text x="74" y="59" font-size="11" fill="#85869D">WORKSPACE</text>
+
+  <text x="28" y="112" class="smallcaps" fill="#81829A">WORKSPACE</text>
+  <g font-size="13" fill="#55566F">
+    <rect x="16" y="128" width="206" height="42" rx="12" fill="#E7E4FB"/>
+    <rect x="16" y="128" width="3" height="42" rx="2" fill="#6D5CE8"/>
+    <rect x="34" y="141" width="7" height="7" rx="1.5" fill="#6D5CE8"/>
+    <rect x="44" y="141" width="7" height="7" rx="1.5" fill="#6D5CE8"/>
+    <rect x="34" y="151" width="7" height="7" rx="1.5" fill="#6D5CE8"/>
+    <rect x="44" y="151" width="7" height="7" rx="1.5" fill="#6D5CE8"/>
+    <text x="63" y="154" font-size="13" font-weight="600" fill="#5748C7">Dashboard</text>
+    <circle cx="41" cy="197" r="7" fill="none" stroke="#777992" stroke-width="1.6"/>
+    <path d="M38 197l2 2 4-4" fill="none" stroke="#777992" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="63" y="202">My Tasks</text>
+    <circle cx="38" cy="242" r="4" fill="none" stroke="#777992" stroke-width="1.5"/>
+    <circle cx="48" cy="242" r="4" fill="none" stroke="#777992" stroke-width="1.5"/>
+    <path d="M31 254c1-5 12-5 14 0m-1 0c1-4 9-4 11 0" fill="none" stroke="#777992" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="63" y="247">Team Tasks</text>
+    <circle cx="41" cy="287" r="7" fill="none" stroke="#777992" stroke-width="1.5"/>
+    <path d="M41 282v5l3 2" fill="none" stroke="#777992" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="63" y="292">Timesheet</text>
+  </g>
+  <line x1="24" y1="322" x2="214" y2="322" stroke="#E2E1ED"/>
+  <text x="28" y="351" class="smallcaps" fill="#81829A">TASK MANAGEMENT</text>
+  <g font-size="13" fill="#55566F">
+    <path d="M36 377h13v13H36zM41 372h13v13" fill="none" stroke="#777992" stroke-width="1.5" stroke-linejoin="round"/>
+    <text x="63" y="388">Projects</text>
+    <path d="M35 421h16v13H35zM39 417v8m8-8v8" fill="none" stroke="#777992" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="63" y="432">Deadlines</text>
+  </g>
+  <rect x="16" y="1098" width="206" height="1" fill="#E2E1ED"/>
+  <circle cx="43" cy="1135" r="17" fill="#E4E2FA"/>
+  <text x="43" y="1140" font-size="12" font-weight="700" fill="#5748C7" text-anchor="middle">VK</text>
+  <text x="70" y="1133" font-size="12" font-weight="600" fill="#252641">Vikas</text>
+  <text x="70" y="1150" font-size="10" fill="#85869D">Main Manager</text>
+
+  <text x="278" y="53" font-size="11" fill="#85869D">TASK MANAGEMENT</text>
+  <path d="M392 49l4 4-4 4" fill="none" stroke="#85869D" stroke-width="1.4"/>
+  <text x="408" y="54" font-size="11" fill="#55566F">Dashboard</text>
+  <circle cx="1321" cy="48" r="4" fill="#3FB78F"/>
+  <text x="1332" y="52" font-size="10" fill="#777992">Updated just now</text>
+  <circle cx="1517" cy="47" r="17" fill="#fff" stroke="#E5E5EF"/>
+  <path d="M1512 48a5 5 0 0 1 10 0c0 5 2 6 2 6h-14s2-1 2-6m4 9a2 2 0 0 0 3 0" fill="none" stroke="#52647D" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="1529" cy="35" r="3.5" fill="#F06464"/>
+  <circle cx="1559" cy="47" r="17" fill="#E4E2FA"/>
+  <text x="1559" y="51" font-size="10" font-weight="700" fill="#5748C7" text-anchor="middle">VK</text>
+
+  <text x="278" y="105" font-size="29" font-weight="750" fill="#252641">Task Dashboard</text>
+  <text x="278" y="130" font-size="13" fill="#777992">Your team's workload, priorities and deadlines — all in one place.</text>
+  <rect x="1282" y="83" width="93" height="38" rx="10" fill="#fff" stroke="#E4E5EF"/>
+  <path d="M1300 96h14m-14 5h14m-14 5h9" stroke="#62647C" stroke-width="1.5" stroke-linecap="round"/>
+  <text x="1321" y="107" font-size="12" font-weight="600" fill="#4B4D65">Filters</text>
+  <rect x="1385" y="83" width="87" height="38" rx="10" fill="#fff" stroke="#E4E5EF"/>
+  <path d="M1403 96a7 7 0 1 1-1 8m1-8v4h-4" fill="none" stroke="#62647C" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+  <text x="1421" y="107" font-size="12" font-weight="600" fill="#4B4D65">Refresh</text>
+  <rect x="1482" y="83" width="100" height="38" rx="10" fill="url(#brand)"/>
+  <path d="M1500 102h12m-6-6v12" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/>
+  <text x="1518" y="107" font-size="12" font-weight="650" fill="#fff">New Task</text>
+
+  <g filter="url(#shadow)">
+    <rect x="278" y="154" width="634" height="88" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <rect x="278" y="154" width="4" height="88" rx="2" fill="#8068E8"/>
+    <rect x="301" y="175" width="40" height="40" rx="12" fill="url(#brandSoft)"/>
+    <path d="M310 186h8l3 3h10v12h-21z" fill="none" stroke="#6D5CE8" stroke-width="1.6" stroke-linejoin="round"/>
+    <text x="355" y="185" class="title">My Projects</text>
+    <text x="355" y="204" class="muted">Projects in your scope</text>
+    <text x="355" y="228" font-size="20" font-weight="700" fill="#203449">6</text>
+    <text x="380" y="228" font-size="11" fill="#64748B">active projects</text>
+    <text x="876" y="205" font-size="18" fill="#A0AEC0">›</text>
+
+    <rect x="930" y="154" width="652" height="88" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <rect x="930" y="154" width="4" height="88" rx="2" fill="#5C897F"/>
+    <rect x="953" y="175" width="40" height="40" rx="12" fill="#E8F7F4"/>
+    <circle cx="971" cy="188" r="5" fill="none" stroke="#547A72" stroke-width="1.6"/>
+    <path d="M962 204c1-7 17-7 18 0m0-14a4 4 0 0 1 6 7m-2 2c4 0 7 2 8 5" fill="none" stroke="#547A72" stroke-width="1.6" stroke-linecap="round"/>
+    <text x="1007" y="185" class="title">Available Employees</text>
+    <text x="1007" y="204" class="muted">Free within the next 7 days</text>
+    <text x="1007" y="228" font-size="20" font-weight="700" fill="#203449">3</text>
+    <text x="1032" y="228" font-size="11" fill="#64748B">team members available</text>
+    <text x="1546" y="205" font-size="18" fill="#A0AEC0">›</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="278" y="260" width="248" height="108" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <rect x="278" y="260" width="4" height="108" rx="2" fill="#6D5CE8"/>
+    <circle cx="308" cy="289" r="14" fill="#F0EDFF"/>
+    <path d="M302 283h12v13h-12zM305 280h6" fill="none" stroke="#6D5CE8" stroke-width="1.5" stroke-linejoin="round"/>
+    <text x="332" y="287" font-size="13" font-weight="700" fill="#25364C">All Tasks</text>
+    <text x="332" y="303" class="muted">In your scope</text>
+    <text x="300" y="347" font-size="29" font-weight="750" fill="#25364C">28</text>
+    <text x="442" y="347" font-size="11" fill="#64748B">View tasks →</text>
+
+    <rect x="539" y="260" width="248" height="108" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <rect x="539" y="260" width="4" height="108" rx="2" fill="#D68A20"/>
+    <circle cx="569" cy="289" r="14" fill="#FFF5E7"/>
+    <circle cx="569" cy="289" r="7" fill="none" stroke="#BA7417" stroke-width="1.5"/>
+    <path d="M569 285v5l3 2" fill="none" stroke="#BA7417" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="593" y="287" font-size="13" font-weight="700" fill="#25364C">Overdue</text>
+    <text x="593" y="303" class="muted">Past due date</text>
+    <text x="561" y="347" font-size="29" font-weight="750" fill="#B56D12">7</text>
+    <text x="703" y="347" font-size="11" fill="#64748B">View tasks →</text>
+
+    <rect x="800" y="260" width="248" height="108" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <rect x="800" y="260" width="4" height="108" rx="2" fill="#D9545D"/>
+    <circle cx="830" cy="289" r="14" fill="#FFF0F0"/>
+    <path d="M830 281l8 14h-16z" fill="none" stroke="#C5444D" stroke-width="1.5" stroke-linejoin="round"/>
+    <path d="M830 286v4m0 2v.2" stroke="#C5444D" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="854" y="287" font-size="13" font-weight="700" fill="#25364C">Critical</text>
+    <text x="854" y="303" class="muted">Delayed 15+ days</text>
+    <text x="822" y="347" font-size="29" font-weight="750" fill="#BE414B">2</text>
+    <text x="964" y="347" font-size="11" fill="#64748B">View tasks →</text>
+
+    <rect x="1061" y="260" width="248" height="108" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <rect x="1061" y="260" width="4" height="108" rx="2" fill="#299477"/>
+    <circle cx="1091" cy="289" r="14" fill="#EAF7F1"/>
+    <rect x="1084" y="282" width="14" height="14" rx="3" fill="none" stroke="#238267" stroke-width="1.5"/>
+    <path d="M1087 289l3 3 5-6" fill="none" stroke="#238267" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="1115" y="287" font-size="13" font-weight="700" fill="#25364C">Completed</text>
+    <text x="1115" y="303" class="muted">Marked done</text>
+    <text x="1083" y="347" font-size="29" font-weight="750" fill="#238267">17</text>
+    <text x="1225" y="347" font-size="11" fill="#64748B">View tasks →</text>
+
+    <rect x="1322" y="260" width="260" height="108" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <rect x="1322" y="260" width="4" height="108" rx="2" fill="#3883BD"/>
+    <circle cx="1352" cy="289" r="14" fill="#EDF6FD"/>
+    <rect x="1345" y="282" width="14" height="14" rx="3" fill="none" stroke="#3476A9" stroke-width="1.5"/>
+    <path d="M1348 280v5m8-5v5m-11 2h14" fill="none" stroke="#3476A9" stroke-width="1.5" stroke-linecap="round"/>
+    <text x="1376" y="287" font-size="13" font-weight="700" fill="#25364C">Today's Tasks</text>
+    <text x="1376" y="303" class="muted">Starting today</text>
+    <text x="1344" y="347" font-size="29" font-weight="750" fill="#3476A9">3</text>
+    <text x="1517" y="347" font-size="11" fill="#64748B">View tasks →</text>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="278" y="386" width="628" height="246" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <text x="301" y="418" class="title">Tasks by delay range</text>
+    <text x="301" y="437" class="muted">Overdue tasks grouped by days late</text>
+    <rect x="775" y="400" width="107" height="30" rx="7" fill="#fff" stroke="#DCE3ED"/>
+    <text x="791" y="419" font-size="11" fill="#475569">All ranges</text>
+    <path d="M862 413l4 4 4-4" fill="none" stroke="#64748B" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <g stroke="#E9EEF5" stroke-width="1">
+      <line x1="336" y1="479" x2="878" y2="479"/><line x1="336" y1="516" x2="878" y2="516"/>
+      <line x1="336" y1="553" x2="878" y2="553"/><line x1="336" y1="590" x2="878" y2="590"/>
+    </g>
+    <g font-size="10" fill="#94A3B8" text-anchor="end">
+      <text x="326" y="483">8</text><text x="326" y="520">6</text><text x="326" y="557">4</text><text x="326" y="594">0</text>
+    </g>
+    <rect x="380" y="571" width="46" height="19" rx="7" fill="#C5BDF7"/>
+    <rect x="514" y="534" width="46" height="56" rx="7" fill="#6D5CE8"/>
+    <rect x="651" y="553" width="46" height="37" rx="7" fill="#9485EF"/>
+    <rect x="788" y="571" width="46" height="19" rx="7" fill="#B3A9F4"/>
+    <g font-size="10" font-weight="700" fill="#6D5CE8" text-anchor="middle">
+      <text x="403" y="565">1</text><text x="537" y="528">3</text>
+      <text x="674" y="547">2</text><text x="811" y="565">1</text>
+    </g>
+    <g font-size="10" fill="#7B8798" text-anchor="middle">
+      <text x="403" y="610">1–5 days</text><text x="537" y="610">6–10 days</text>
+      <text x="674" y="610">11–14 days</text><text x="811" y="610">15+ days</text>
+    </g>
+
+    <rect x="924" y="386" width="658" height="246" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <text x="947" y="418" class="title">Upcoming deadlines</text>
+    <text x="947" y="437" class="muted">Tasks due in the next 15 days</text>
+    <rect x="1454" y="400" width="104" height="28" rx="14" fill="#F1F4F9"/>
+    <text x="1506" y="418" font-size="10" font-weight="600" fill="#59677A" text-anchor="middle">NEXT 15 DAYS</text>
+    <g stroke="#E9EEF5" stroke-width="1">
+      <line x1="1001" y1="479" x2="1554" y2="479"/><line x1="1001" y1="516" x2="1554" y2="516"/>
+      <line x1="1001" y1="553" x2="1554" y2="553"/><line x1="1001" y1="590" x2="1554" y2="590"/>
+    </g>
+    <g font-size="10" fill="#94A3B8" text-anchor="end">
+      <text x="990" y="483">8</text><text x="990" y="520">6</text><text x="990" y="557">4</text><text x="990" y="594">0</text>
+    </g>
+    <rect x="1045" y="535" width="42" height="55" rx="7" fill="#A7DED5"/>
+    <rect x="1134" y="498" width="42" height="92" rx="7" fill="#78CFC1"/>
+    <rect x="1223" y="516" width="42" height="74" rx="7" fill="#58BDAF"/>
+    <rect x="1312" y="553" width="42" height="37" rx="7" fill="#37A99C"/>
+    <rect x="1401" y="572" width="42" height="18" rx="7" fill="#218F84"/>
+    <g font-size="10" fill="#7B8798" text-anchor="middle">
+      <text x="1066" y="610">Today</text><text x="1155" y="610">1–3 days</text>
+      <text x="1244" y="610">4–7 days</text><text x="1333" y="610">8–10 days</text><text x="1422" y="610">11–15 days</text>
+    </g>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="278" y="650" width="405" height="220" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <text x="301" y="682" class="title">Delayed tasks</text>
+    <rect x="590" y="663" width="70" height="23" rx="12" fill="#FFF0F0"/>
+    <text x="625" y="679" font-size="10" font-weight="600" fill="#BC454E" text-anchor="middle">7 tasks</text>
+    <g>
+      <text x="301" y="717" font-size="12" font-weight="600" fill="#25364C">Finalize quarterly report</text>
+      <text x="301" y="735" class="muted">Project Atlas · Priya S.</text>
+      <rect x="588" y="707" width="62" height="22" rx="11" fill="#FFF0F0"/><text x="619" y="722" font-size="10" font-weight="600" fill="#BC454E" text-anchor="middle">12 days</text>
+      <line x1="301" y1="748" x2="660" y2="748" stroke="#EDF1F6"/>
+      <text x="301" y="772" font-size="12" font-weight="600" fill="#25364C">Review onboarding flow</text>
+      <text x="301" y="790" class="muted">Project Northstar · Arjun K.</text>
+      <rect x="588" y="762" width="62" height="22" rx="11" fill="#FFF5E7"/><text x="619" y="777" font-size="10" font-weight="600" fill="#A36B1F" text-anchor="middle">5 days</text>
+      <line x1="301" y1="803" x2="660" y2="803" stroke="#EDF1F6"/>
+      <text x="301" y="827" font-size="12" font-weight="600" fill="#25364C">Prepare release checklist</text>
+      <text x="301" y="845" class="muted">Project Atlas · Meera R.</text>
+      <rect x="588" y="817" width="62" height="22" rx="11" fill="#FFF5E7"/><text x="619" y="832" font-size="10" font-weight="600" fill="#A36B1F" text-anchor="middle">2 days</text>
+    </g>
+
+    <rect x="701" y="650" width="405" height="220" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <text x="724" y="682" class="title">Coming up</text>
+    <rect x="1008" y="663" width="74" height="23" rx="12" fill="#EDF6FD"/>
+    <text x="1045" y="679" font-size="10" font-weight="600" fill="#3476A9" text-anchor="middle">15 days</text>
+    <circle cx="738" cy="719" r="15" fill="#F0EDFF"/>
+    <text x="738" y="723" font-size="9" font-weight="700" fill="#6D5CE8" text-anchor="middle">04</text>
+    <text x="765" y="716" font-size="12" font-weight="600" fill="#25364C">Approve new design system</text>
+    <text x="765" y="734" class="muted">Project Northstar · Today</text>
+    <line x1="724" y1="748" x2="1083" y2="748" stroke="#EDF1F6"/>
+    <circle cx="738" cy="774" r="15" fill="#E8F7F4"/>
+    <text x="738" y="778" font-size="9" font-weight="700" fill="#21877D" text-anchor="middle">06</text>
+    <text x="765" y="771" font-size="12" font-weight="600" fill="#25364C">Update project roadmap</text>
+    <text x="765" y="789" class="muted">Project Atlas · In 3 days</text>
+    <line x1="724" y1="803" x2="1083" y2="803" stroke="#EDF1F6"/>
+    <circle cx="738" cy="829" r="15" fill="#FFF5E7"/>
+    <text x="738" y="833" font-size="9" font-weight="700" fill="#A36B1F" text-anchor="middle">09</text>
+    <text x="765" y="826" font-size="12" font-weight="600" fill="#25364C">Share sprint findings</text>
+    <text x="765" y="844" class="muted">Project Aurora · In 6 days</text>
+
+    <rect x="1124" y="650" width="458" height="220" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <text x="1147" y="682" class="title">Tasks by priority</text>
+    <text x="1147" y="701" class="muted">A quick view of your team's focus</text>
+    <circle cx="1220" cy="784" r="49" fill="none" stroke="#E6EAEE" stroke-width="15"/>
+    <circle cx="1220" cy="784" r="49" fill="none" stroke="#6D5CE8" stroke-width="15" stroke-dasharray="104 204" transform="rotate(-90 1220 784)"/>
+    <circle cx="1220" cy="784" r="49" fill="none" stroke="#F0A84D" stroke-width="15" stroke-dasharray="70 238" stroke-dashoffset="-106" transform="rotate(-90 1220 784)"/>
+    <circle cx="1220" cy="784" r="49" fill="none" stroke="#45B6A2" stroke-width="15" stroke-dasharray="48 260" stroke-dashoffset="-178" transform="rotate(-90 1220 784)"/>
+    <text x="1220" y="781" font-size="21" font-weight="750" fill="#25364C" text-anchor="middle">28</text>
+    <text x="1220" y="798" font-size="9" fill="#94A3B8" text-anchor="middle">TASKS</text>
+    <g font-size="11" fill="#526477">
+      <circle cx="1312" cy="748" r="4" fill="#6D5CE8"/><text x="1324" y="752">High priority</text><text x="1539" y="752" font-weight="700" text-anchor="end">12</text>
+      <circle cx="1312" cy="776" r="4" fill="#F0A84D"/><text x="1324" y="780">Medium priority</text><text x="1539" y="780" font-weight="700" text-anchor="end">9</text>
+      <circle cx="1312" cy="804" r="4" fill="#45B6A2"/><text x="1324" y="808">Low priority</text><text x="1539" y="808" font-weight="700" text-anchor="end">5</text>
+      <circle cx="1312" cy="832" r="4" fill="#CBD5E1"/><text x="1324" y="836">Unassigned</text><text x="1539" y="836" font-weight="700" text-anchor="end">2</text>
+    </g>
+  </g>
+
+  <g filter="url(#shadow)">
+    <rect x="278" y="888" width="1304" height="256" rx="14" fill="#fff" stroke="#E8E7F0"/>
+    <text x="301" y="921" class="title">Tasks</text>
+    <text x="1547" y="921" font-size="11" fill="#718096" text-anchor="end">Showing 1–3 of 28</text>
+    <rect x="301" y="937" width="225" height="34" rx="10" fill="#F1F0F8"/>
+    <rect x="304" y="940" width="71" height="28" rx="8" fill="#fff" filter="url(#shadow)"/>
+    <text x="339" y="958" font-size="11" font-weight="650" fill="#6D5CE8" text-anchor="middle">My Tasks</text>
+    <text x="412" y="958" font-size="11" font-weight="600" fill="#718096" text-anchor="middle">Team Tasks</text>
+    <text x="488" y="958" font-size="11" font-weight="600" fill="#718096" text-anchor="middle">All Tasks</text>
+    <rect x="301" y="984" width="1258" height="34" rx="5" fill="#F6F8FB"/>
+    <g class="smallcaps" fill="#64748B">
+      <text x="318" y="1005">TASK</text><text x="646" y="1005">STATUS</text><text x="782" y="1005">PRIORITY</text>
+      <text x="922" y="1005">DELAYED</text><text x="1044" y="1005">END DATE</text>
+      <text x="1173" y="1005">PROJECT</text><text x="1407" y="1005">ASSIGNED TO</text>
+    </g>
+    <g font-size="11" fill="#526176">
+      <text x="318" y="1043" font-weight="650" fill="#25364C">Finalize quarterly report</text>
+      <rect x="634" y="1028" width="82" height="21" rx="10" fill="#F0EDFF"/><text x="675" y="1042" font-size="9" font-weight="650" fill="#6D5CE8" text-anchor="middle">In Progress</text>
+      <rect x="782" y="1028" width="54" height="20" rx="10" fill="#FFF0F0"/><text x="809" y="1042" font-size="9" font-weight="650" fill="#BC454E" text-anchor="middle">High</text>
+      <text x="922" y="1043" fill="#BC454E">12 days</text><text x="1044" y="1043">Dec 05, 2026</text>
+      <text x="1173" y="1043">Project Atlas</text><circle cx="1415" cy="1039" r="11" fill="#F0EDFF"/><text x="1415" y="1043" font-size="8" font-weight="700" fill="#6D5CE8" text-anchor="middle">PS</text><text x="1433" y="1043">Priya S.</text>
+      <line x1="301" y1="1060" x2="1559" y2="1060" stroke="#EDF1F6"/>
+      <text x="318" y="1086" font-weight="650" fill="#25364C">Approve new design system</text>
+      <rect x="634" y="1071" width="48" height="21" rx="10" fill="#E8F7F4"/><text x="658" y="1085" font-size="9" font-weight="650" fill="#21877D" text-anchor="middle">Open</text>
+      <rect x="782" y="1071" width="54" height="20" rx="10" fill="#FFF5E7"/><text x="809" y="1085" font-size="9" font-weight="650" fill="#A36B1F" text-anchor="middle">Medium</text>
+      <text x="922" y="1086">—</text><text x="1044" y="1086">Dec 04, 2026</text>
+      <text x="1173" y="1086">Project Northstar</text><circle cx="1415" cy="1082" r="11" fill="#E8F7F4"/><text x="1415" y="1086" font-size="8" font-weight="700" fill="#21877D" text-anchor="middle">AK</text><text x="1433" y="1086">Arjun K.</text>
+      <line x1="301" y1="1103" x2="1559" y2="1103" stroke="#EDF1F6"/>
+      <text x="318" y="1129" font-weight="650" fill="#25364C">Update project roadmap</text>
+      <rect x="634" y="1114" width="82" height="21" rx="10" fill="#F0EDFF"/><text x="675" y="1128" font-size="9" font-weight="650" fill="#6D5CE8" text-anchor="middle">In Progress</text>
+      <rect x="782" y="1114" width="54" height="20" rx="10" fill="#F0EDFF"/><text x="809" y="1128" font-size="9" font-weight="650" fill="#6D5CE8" text-anchor="middle">Low</text>
+      <text x="922" y="1129">—</text><text x="1044" y="1129">Dec 09, 2026</text>
+      <text x="1173" y="1129">Project Atlas</text><circle cx="1415" cy="1125" r="11" fill="#FFF2E5"/><text x="1415" y="1129" font-size="8" font-weight="700" fill="#A36B1F" text-anchor="middle">MR</text><text x="1433" y="1129">Meera R.</text>
+    </g>
+  </g>
+</svg>

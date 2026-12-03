@@ -1,6 +1,7 @@
 import json
 
 import frappe
+from frappe.utils import add_days, getdate, today
 
 
 DELAY_RANGES = {
@@ -22,8 +23,32 @@ PROJECT_SCOPE_ROLES = frozenset({
 })
 
 
+def is_level_1(user=None):
+    """Return True when the User has the 'Level 1' checkbox enabled.
+
+    Level 1 users get unrestricted dashboard access, equivalent to the
+    Task Manager role (all tasks, KPIs, projects and employees).
+    """
+    user = user or frappe.session.user
+
+    if user == "Administrator":
+        return True
+
+    try:
+        return bool(
+            frappe.get_cached_value(
+                "User", user, "custom_level_1"
+            )
+        )
+    except Exception:
+        return False
+
+
 def can_view_all():
     """Return True when the user may see every task."""
+    if is_level_1():
+        return True
+
     roles = set(frappe.get_roles(frappe.session.user))
     return bool(roles.intersection({"Main Manager", "Task Manager"}))
 
@@ -43,6 +68,9 @@ def can_view_employees():
     Project Manager, Task Manager and Main Manager only — HR roles and
     employees are excluded.
     """
+    if is_level_1():
+        return True
+
     roles = set(frappe.get_roles(frappe.session.user))
     return bool(
         roles.intersection(
@@ -80,15 +108,15 @@ def _get_scope_project_assignees(user=None):
     user = user or frappe.session.user
     roles = set(frappe.get_roles(user))
 
-    if "Main Manager" in roles:
-        project_names = get_hierarchy_projects(user)
-
-    elif "Task Manager" in roles:
+    if is_level_1(user) or "Task Manager" in roles:
         project_names = frappe.get_all(
             "Project",
             pluck="name",
             limit_page_length=0,
         )
+
+    elif "Main Manager" in roles:
+        project_names = get_hierarchy_projects(user)
 
     elif is_project_manager():
         project_names = get_project_manager_projects(user)
@@ -205,8 +233,10 @@ def get_task_dashboard_scope():
     user = frappe.session.user
     roles = set(frappe.get_roles(user))
 
-    # Main Manager and Task Manager can see all dashboard tasks.
-    if roles.intersection({"Main Manager", "Task Manager"}):
+    # Level 1, Main Manager and Task Manager can see all dashboard tasks.
+    if is_level_1(user) or roles.intersection(
+        {"Main Manager", "Task Manager"}
+    ):
         return None
 
     # Project-scope roles (PROJECT_SCOPE_ROLES) are project-based
@@ -257,6 +287,8 @@ def get_dashboard_conditions(
     employee=None,
     status=None,
     priority=None,
+    from_date=None,
+    to_date=None,
 ):
     conditions = ["COALESCE(t.status, '') != 'Cancelled'"]
     params = {}
@@ -269,7 +301,11 @@ def get_dashboard_conditions(
     # (PROJECT_SCOPE_ROLES) — no per-user membership check applies.
     visible_users = None
 
-    if "Main Manager" in roles:
+    if is_level_1(user):
+        # Unrestricted scope (Level 1 flag on the User).
+        pass
+
+    elif "Main Manager" in roles:
         # Top manager (e.g. Vikas): hierarchy scope — projects led by
         # or HR-assigned to anyone in their reporting tree (e.g. Nilesh's,
         # Parveen's and HR's projects), plus tasks assigned directly
@@ -360,6 +396,15 @@ def get_dashboard_conditions(
         )
         params["priority"] = priority
 
+    # Date range filters on the task's expected end date.
+    if from_date:
+        conditions.append("DATE(t.exp_end_date) >= %(from_date)s")
+        params["from_date"] = getdate(from_date)
+
+    if to_date:
+        conditions.append("DATE(t.exp_end_date) <= %(to_date)s")
+        params["to_date"] = getdate(to_date)
+
     return " AND ".join(conditions), params
 
 
@@ -379,7 +424,10 @@ def get_dashboard_context():
 
     user = frappe.session.user
     roles = set(frappe.get_roles(user))
-    managers = bool(roles.intersection({"Main Manager", "Task Manager"}))
+    level_1 = is_level_1(user)
+    managers = level_1 or bool(
+        roles.intersection({"Main Manager", "Task Manager"})
+    )
     is_pm = is_project_manager()
 
     employee_name = frappe.db.get_value(
@@ -401,9 +449,16 @@ def get_dashboard_context():
         "can_view_all": managers,
         "can_view_team": managers or is_pm,
         "is_project_manager": is_pm,
+        "is_level_1": level_1,
         "can_view_employees": can_view_employees(),
         "employee_name": employee_name or user,
     }
+
+
+@frappe.whitelist()
+def is_level_1_user():
+    """Return whether the session user has the Level 1 checkbox enabled."""
+    return is_level_1()
 
 
 # =========================================================
@@ -417,12 +472,16 @@ def get_dashboard_data(
     employee=None,
     status=None,
     priority=None,
+    from_date=None,
+    to_date=None,
 ):
     conditions, params = get_dashboard_conditions(
         project=project,
         employee=employee,
         status=status,
         priority=priority,
+        from_date=from_date,
+        to_date=to_date,
     )
 
     total_tasks = frappe.db.sql(
@@ -439,6 +498,8 @@ def get_dashboard_data(
         employee=employee,
         status="Completed",
         priority=priority,
+        from_date=from_date,
+        to_date=to_date,
     )
 
     completed_tasks = frappe.db.sql(
@@ -478,11 +539,26 @@ def get_dashboard_data(
         params,
     )[0][0]
 
+    today_conditions = conditions + """
+        AND t.status NOT IN ('Completed', 'Cancelled')
+        AND DATE(t.exp_start_date) = CURDATE()
+    """
+
+    today_tasks = frappe.db.sql(
+        f"""
+        SELECT COUNT(*)
+        FROM `tabTask` t
+        WHERE {today_conditions}
+        """,
+        params,
+    )[0][0]
+
     return {
         "total_tasks": total_tasks,
         "completed_tasks": completed_tasks,
         "overdue_tasks": overdue_tasks,
         "critical_tasks": critical_tasks,
+        "today_tasks": today_tasks,
     }
 
 
@@ -497,9 +573,16 @@ def get_priority_data(
     employee=None,
     status=None,
     priority=None,
+    from_date=None,
+    to_date=None,
 ):
     conditions, params = get_dashboard_conditions(
-        project, employee, status, priority
+        project,
+        employee,
+        status,
+        priority,
+        from_date,
+        to_date,
     )
 
     rows = frappe.db.sql(
@@ -553,9 +636,16 @@ def get_delayed_tasks(
     employee=None,
     status=None,
     priority=None,
+    from_date=None,
+    to_date=None,
 ):
     conditions, params = get_dashboard_conditions(
-        project, employee, status, priority
+        project,
+        employee,
+        status,
+        priority,
+        from_date,
+        to_date,
     )
 
     # Delayed-task lists never contain completed/cancelled tasks.
@@ -599,6 +689,8 @@ def get_upcoming_tasks(
     employee=None,
     status=None,
     priority=None,
+    from_date=None,
+    to_date=None,
 ):
     try:
         days = int(days)
@@ -608,7 +700,12 @@ def get_upcoming_tasks(
     days = max(1, min(days, 365))
 
     conditions, params = get_dashboard_conditions(
-        project, employee, status, priority
+        project,
+        employee,
+        status,
+        priority,
+        from_date,
+        to_date,
     )
 
     params["days"] = days
@@ -657,6 +754,8 @@ def get_deadline_chart_data(
     employee=None,
     status=None,
     priority=None,
+    from_date=None,
+    to_date=None,
 ):
     return get_upcoming_tasks(
         days=days,
@@ -664,6 +763,8 @@ def get_deadline_chart_data(
         employee=employee,
         status=status,
         priority=priority,
+        from_date=from_date,
+        to_date=to_date,
     )
 
 
@@ -679,6 +780,8 @@ def get_delay_chart_data(
     employee=None,
     status=None,
     priority=None,
+    from_date=None,
+    to_date=None,
 ):
     tasks = get_delayed_tasks(
         delay_range=delay_range,
@@ -686,6 +789,8 @@ def get_delay_chart_data(
         employee=employee,
         status=status,
         priority=priority,
+        from_date=from_date,
+        to_date=to_date,
     )
 
     buckets = {key: 0 for key in DELAY_RANGES}
@@ -718,6 +823,8 @@ def get_task_list_data(
     employee=None,
     status=None,
     priority=None,
+    from_date=None,
+    to_date=None,
     limit=15,
     offset=0,
 ):
@@ -725,7 +832,7 @@ def get_task_list_data(
 
     Uses the same conditions as the KPI cards so counts always match.
     tab: my | team | all
-    kpi_view: '' | overdue | critical | completed
+    kpi_view: '' | overdue | critical | completed | today
     """
 
     tab = (tab or "my").strip()
@@ -764,6 +871,8 @@ def get_task_list_data(
         employee=employee,
         status=effective_status,
         priority=priority,
+        from_date=from_date,
+        to_date=to_date,
     )
 
     # get_dashboard_conditions returns a joined string; keep a list of
@@ -808,6 +917,12 @@ def get_task_list_data(
             "t.status NOT IN ('Completed', 'Cancelled')"
         )
         conditions.append("COALESCE(t.custom_delayed_by, 0) >= 15")
+
+    elif kpi_view == "today":
+        conditions.append(
+            "t.status NOT IN ('Completed', 'Cancelled')"
+        )
+        conditions.append("DATE(t.exp_start_date) = CURDATE()")
 
     where = " AND ".join(
         condition for condition in conditions if condition
@@ -873,7 +988,16 @@ def get_project_filter_options():
     user = frappe.session.user
     roles = set(frappe.get_roles(user))
 
-    if "Main Manager" in roles:
+    if is_level_1(user):
+        # Level 1: unrestricted — all projects.
+        projects = frappe.get_all(
+            "Project",
+            fields=["name", "project_name"],
+            order_by="project_name asc",
+            limit_page_length=0,
+        )
+
+    elif "Main Manager" in roles:
         # Top manager: projects led by / HR-assigned to their reporting
         # tree (same scope as their task visibility).
         hierarchy_projects = get_hierarchy_projects(user)
@@ -1024,7 +1148,17 @@ def get_employee_filter_options():
     user = frappe.session.user
     roles = set(frappe.get_roles(user))
 
-    if "Main Manager" in roles:
+    if is_level_1(user):
+        # Level 1: unrestricted — all active employees.
+        employees = frappe.get_all(
+            "Employee",
+            filters={"status": "Active"},
+            fields=["name", "employee_name", "user_id"],
+            order_by="employee_name asc",
+            limit_page_length=0,
+        )
+
+    elif "Main Manager" in roles:
         # Top manager: employees under them via the reporting hierarchy
         # (Employee.reports_to), including direct and indirect reports.
         visible_users = get_reporting_employee_users(user) or [user]
@@ -1112,7 +1246,14 @@ def get_my_projects():
     user = frappe.session.user
     roles = set(frappe.get_roles(user))
 
-    if "Main Manager" in roles:
+    if is_level_1(user):
+        project_names = frappe.get_all(
+            "Project",
+            pluck="name",
+            limit_page_length=0,
+        )
+
+    elif "Main Manager" in roles:
         project_names = get_hierarchy_projects(user)
 
     elif "Task Manager" in roles:
@@ -1159,7 +1300,7 @@ def get_my_projects():
     projects = frappe.get_all(
         "Project",
         filters={"name": ["in", project_names]},
-        fields=["name", "project_name"],
+        fields=["name", "project_name", "status"],
         order_by="project_name asc",
         limit_page_length=0,
     )
@@ -1168,6 +1309,7 @@ def get_my_projects():
         {
             "project": project.name,
             "project_name": project.project_name or project.name,
+            "status": project.status or "Open",
             "total_tasks": counts[project.name].total_tasks
             if project.name in counts else 0,
             "open_tasks": counts[project.name].open_tasks
@@ -1184,12 +1326,179 @@ def get_my_projects():
 # =========================================================
 
 
+def _employees_on_leave(from_date, to_date):
+    """Return Employee IDs on leave for every day in the range.
+
+    An employee is only excluded when leave covers the whole window; if
+    they have at least one free day inside the window they stay available.
+    Covers both an approved Leave Application and a submitted Attendance
+    marked "On Leave" (HRMS can record leave through either route).
+    """
+
+    if not from_date or not to_date:
+        return set()
+
+    start = getdate(from_date)
+    end = getdate(to_date)
+
+    if end < start:
+        return set()
+
+    total_days = (end - start).days + 1
+    leave_days = {}
+
+    def add_day(employee, day):
+        leave_days.setdefault(employee, set()).add(day)
+
+    if frappe.db.exists("DocType", "Leave Application"):
+        try:
+            rows = frappe.get_all(
+                "Leave Application",
+                filters={
+                    "status": "Approved",
+                    "docstatus": 1,
+                    "from_date": ["<=", end],
+                    "to_date": [">=", start],
+                },
+                fields=["employee", "from_date", "to_date"],
+                limit_page_length=0,
+            )
+
+            for row in rows:
+                day = max(getdate(row.from_date), start)
+                last = min(getdate(row.to_date), end)
+
+                while day <= last:
+                    add_day(row.employee, day)
+                    day = add_days(day, 1)
+        except Exception:
+            pass
+
+    if frappe.db.exists("DocType", "Attendance"):
+        try:
+            rows = frappe.get_all(
+                "Attendance",
+                filters={
+                    "status": "On Leave",
+                    "docstatus": 1,
+                    "attendance_date": ["between", [start, end]],
+                },
+                fields=["employee", "attendance_date"],
+                limit_page_length=0,
+            )
+
+            for row in rows:
+                add_day(row.employee, getdate(row.attendance_date))
+        except Exception:
+            pass
+
+    return {
+        employee
+        for employee, days in leave_days.items()
+        if len(days) >= total_days
+    }
+
+
+def _get_level_1_available_employees(days):
+    """Available employees using the Level 1 rule set.
+
+    Rules (Level 1 users only):
+    1. Employee status must be Active and linked to an enabled User.
+    2. Exclude employees who are on leave for the whole window
+       (today .. today + days - 1). Anyone with a free day stays.
+    3. Exclude employees with any unfinished task (not Completed or
+       Cancelled) currently assigned to them — no assigned tasks or all
+       tasks completed means available.
+    """
+
+    window_start = getdate(today())
+    window_end = add_days(window_start, days - 1)
+
+    employees = frappe.get_all(
+        "Employee",
+        filters={"status": "Active", "user_id": ["is", "set"]},
+        fields=["name", "employee_name", "user_id", "designation"],
+        limit_page_length=0,
+    )
+
+    if not employees:
+        return []
+
+    on_leave = _employees_on_leave(window_start, window_end)
+    employees = [emp for emp in employees if emp.name not in on_leave]
+
+    if not employees:
+        return []
+
+    user_ids = [emp.user_id for emp in employees if emp.user_id]
+    busy_users = set()
+
+    if user_ids:
+        task_rows = frappe.get_all(
+            "Task",
+            filters={
+                "status": ["not in", ["Completed", "Cancelled"]],
+            },
+            fields=["_assign"],
+            limit_page_length=0,
+        )
+        busy_users = _collect_assignees(task_rows) & set(user_ids)
+
+    available_employees = [
+        emp for emp in employees if emp.user_id not in busy_users
+    ]
+
+    if not available_employees:
+        return []
+
+    user_ids = [emp.user_id for emp in available_employees]
+
+    users = {
+        user.name: user
+        for user in frappe.get_all(
+            "User",
+            filters={"name": ["in", user_ids], "enabled": 1},
+            fields=["name", "full_name", "email"],
+            limit_page_length=0,
+        )
+    }
+
+    result = []
+
+    for emp in available_employees:
+        user = users.get(emp.user_id)
+
+        if not user:
+            continue
+
+        result.append({
+            "user": user.name,
+            "full_name": (
+                emp.employee_name or user.full_name or user.email
+            ),
+            "email": user.email or user.name,
+            "designation": emp.designation or "",
+            "status": "Active",
+            "on_leave": False,
+        })
+
+    result.sort(key=lambda item: (item["full_name"] or "").lower())
+    return result
+
+
 @frappe.whitelist()
 def get_available_employees(days=7):
     """Return scope-team users free for the next `days` days.
 
-    Visible to Project Manager, Task Manager and Main Manager only.
+    Visible to Project Manager, Task Manager, Main Manager and Level 1
+    users only.
 
+    Level 1 users get a different rule set (see
+    _get_level_1_available_employees): Employee must be Active, must not
+    be on approved leave in the window, and must have no unfinished
+    assigned task (no tasks or all tasks completed = available).
+
+    Everyone else:
     Candidates = users assigned to tasks inside the caller's dashboard
     scope, plus users assigned to in-scope projects (open Project-level
     ToDo). Busy = any user with an unfinished task (not Completed or
@@ -1209,6 +1518,9 @@ def get_available_employees(days=7):
         days = 7
 
     days = max(1, min(days, 30))
+
+    if is_level_1():
+        return _get_level_1_available_employees(days)
 
     # Candidates: users assigned to tasks inside the caller's scope.
     conditions, params = get_dashboard_conditions()
@@ -1245,7 +1557,7 @@ def get_available_employees(days=7):
           )
           AND COALESCE(t._assign, '') != ''
         """,
-        {"days": days},
+        {"days": max(days - 1, 0)},
         as_dict=True,
     )
 
@@ -1254,6 +1566,10 @@ def get_available_employees(days=7):
 
     if not available:
         return []
+
+    window_start = getdate(today())
+    window_end = add_days(window_start, days - 1)
+    on_leave = _employees_on_leave(window_start, window_end)
 
     users = frappe.get_all(
         "User",
@@ -1270,7 +1586,7 @@ def get_available_employees(days=7):
                 "user_id": ["in", available],
                 "status": "Active",
             },
-            fields=["user_id", "employee_name", "designation"],
+            fields=["name", "user_id", "employee_name", "designation"],
             limit_page_length=0,
         )
     }
@@ -1279,6 +1595,10 @@ def get_available_employees(days=7):
 
     for user in users:
         employee = employees.get(user.name)
+
+        if employee and employee.name in on_leave:
+            continue
+
         full_name = (
             (employee.employee_name if employee else None)
             or user.full_name

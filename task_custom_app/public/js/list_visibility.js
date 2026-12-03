@@ -15,6 +15,7 @@ const MAIN_MANAGER_ROLES = ["Main Manager"];
 const PROJECT_SCOPE_ROLES = ["Project Manager", "HR Manager", "HR User"];
 const list_scope_cache = {};
 const project_names_cache = {};
+const level_1_cache = {};
 
 function has_any_role(roles) {
     const user_roles = frappe.user_roles || [];
@@ -26,6 +27,21 @@ function is_unrestricted() {
         frappe.session.user === "Administrator" ||
         has_any_role(TASK_MANAGER_ROLES)
     );
+}
+
+function is_level_1_user() {
+    const user = frappe.session.user;
+
+    if (!(user in level_1_cache)) {
+        level_1_cache[user] = frappe
+            .xcall(
+                "task_custom_app.task_custom_app.page.task_management.task_management.is_level_1_user"
+            )
+            .then((flag) => Boolean(flag))
+            .catch(() => false);
+    }
+
+    return level_1_cache[user];
 }
 
 function employee_task_scope() {
@@ -65,7 +81,7 @@ function get_my_project_names() {
 }
 
 async function resolve_task_scope() {
-    if (is_unrestricted()) {
+    if (is_unrestricted() || (await is_level_1_user())) {
         return { unrestricted: true };
     }
 
@@ -83,7 +99,7 @@ async function resolve_task_scope() {
 }
 
 async function resolve_project_scope() {
-    if (is_unrestricted()) {
+    if (is_unrestricted() || (await is_level_1_user())) {
         return { unrestricted: true };
     }
 

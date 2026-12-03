@@ -30,6 +30,10 @@ function can_view_all_tasks() {
         return dashboard_context.can_view_all;
     }
 
+    if (dashboard_context && dashboard_context.is_level_1) {
+        return true;
+    }
+
     const roles = frappe.user_roles || [];
     return roles.includes("Task Manager") || roles.includes("Main Manager");
 }
@@ -146,6 +150,18 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
                                     <select id="filter-priority" class="form-control">
                                         <option value="">All Priorities</option>
                                     </select>
+                                </div>
+
+                                <div class="filter-group">
+                                    <label for="filter-from-date">From Date</label>
+                                    <input type="date" id="filter-from-date"
+                                           class="form-control" value="2026-11-01">
+                                </div>
+
+                                <div class="filter-group">
+                                    <label for="filter-to-date">To Date</label>
+                                    <input type="date" id="filter-to-date"
+                                           class="form-control">
                                 </div>
                             </div>
                         </div>
@@ -266,6 +282,24 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
                         </div>
                     </div>
 
+                    <div class="kpi-card blue metric-kpi" data-kpi="today" role="button" tabindex="0">
+                        <div class="metric-kpi-accent"></div>
+                        <div class="metric-kpi-inner">
+                            <div class="metric-kpi-top">
+                                <div class="metric-kpi-icon" aria-hidden="true">📅</div>
+                                <div class="metric-kpi-meta">
+                                    <div class="metric-kpi-label" id="kpi-today-label">Today's Tasks</div>
+                                    <div class="metric-kpi-hint">Starting today</div>
+                                </div>
+                            </div>
+                            <div class="metric-kpi-value metric-today" id="today-tasks">0</div>
+                            <div class="metric-kpi-footer">
+                                <span>Click to filter</span>
+                                <span class="metric-kpi-arrow">→</span>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="kpi-card orange metric-kpi" data-kpi="overdue" role="button" tabindex="0">
                         <div class="metric-kpi-accent"></div>
                         <div class="metric-kpi-inner">
@@ -319,6 +353,7 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
                             </div>
                         </div>
                     </div>
+
                 </div>
 
 
@@ -515,12 +550,14 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
         $button.toggleClass("filters-open", isOpening);
     });
 
-    // Clear all four filters
+    // Clear all filters
     $main.on("click", "#clear-dashboard-filters", function () {
         $("#filter-project").val("");
         $("#filter-employee").val("");
         $("#filter-status").val("");
         $("#filter-priority").val("");
+        $("#filter-from-date").val("");
+        $("#filter-to-date").val("");
 
         table_state.offset = 0;
 
@@ -560,7 +597,7 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
     // Refresh dashboard whenever a filter changes
     $main.on(
         "change",
-        "#filter-project, #filter-employee, #filter-status, #filter-priority",
+        "#filter-project, #filter-employee, #filter-status, #filter-priority, #filter-from-date, #filter-to-date",
         function () {
             table_state.offset = 0;
             refresh_dashboard();
@@ -599,6 +636,11 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
     $main.on("click", ".quick-kpi-card", function () {
         if (this.id === "qp-my-projects") {
             frappe.set_route("my-projects");
+            return;
+        }
+
+        if (this.id === "qp-employees") {
+            frappe.set_route("available-employees");
             return;
         }
 
@@ -676,6 +718,7 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
     });
 
     load_dashboard_filter_options();
+    update_active_filter_count();
 
     install_task_sidebar_nav();
 
@@ -719,6 +762,30 @@ function install_task_sidebar_nav(retry) {
 
     bind_task_nav_clicks();
     sync_nav_link_visibility();
+    ensure_task_sidebar_title();
+}
+
+
+function ensure_task_sidebar_title() {
+    const set_title = () => {
+        if (!document.body.classList.contains("task-navy-sidebar")) {
+            return;
+        }
+        const $title = $(".body-sidebar .sidebar-header .header-title");
+        if ($title.length && $title.text().trim() !== __("Task Management")) {
+            $title.text(__("Task Management"));
+        }
+    };
+
+    set_title();
+
+    if (!window.__taskSidebarTitleObserver) {
+        window.__taskSidebarTitleObserver = new MutationObserver(set_title);
+        window.__taskSidebarTitleObserver.observe(document.body, {
+            childList: true,
+            subtree: true
+        });
+    }
 }
 
 
@@ -849,6 +916,7 @@ function apply_dashboard_context() {
     $("#kpi-overdue-label").text(`${label} Overdue`);
     $("#kpi-critical-label").text(`${label} Critical`);
     $("#kpi-completed-label").text(`${label} Completed`);
+    $("#kpi-today-label").text(`${label} Today`);
 
     if (dashboard_context.can_view_team) {
         $("#team-tab").prop("hidden", false);
@@ -929,6 +997,8 @@ function update_task_table_title() {
         title = "📑 Critical Tasks";
     } else if (view === "completed") {
         title = "📑 Completed Tasks";
+    } else if (view === "today") {
+        title = "📑 Today's Tasks";
     } else if (tab === "my") {
         title = "📑 My Tasks";
     } else if (tab === "team") {
@@ -979,6 +1049,7 @@ function load_dashboard_data() {
             animate_kpi($("#overdue-tasks"), data.overdue_tasks || 0);
             animate_kpi($("#critical-tasks"), data.critical_tasks || 0);
             animate_kpi($("#completed-tasks"), data.completed_tasks || 0);
+            animate_kpi($("#today-tasks"), data.today_tasks || 0);
 
             last_overdue_count = Number(data.overdue_tasks) || 0;
             update_upcoming_summary();
@@ -1008,7 +1079,9 @@ function load_my_projects() {
         return;
     }
 
-    const hint = dashboard_context.is_project_manager
+    const hint = dashboard_context.is_level_1
+        ? "All projects"
+        : dashboard_context.is_project_manager
         ? "Projects assigned to you as lead"
         : "Projects handled by your team";
 
@@ -1828,7 +1901,9 @@ function get_dashboard_filters() {
         project: $("#filter-project").val() || "",
         employee: $("#filter-employee").val() || "",
         status: $("#filter-status").val() || "",
-        priority: $("#filter-priority").val() || ""
+        priority: $("#filter-priority").val() || "",
+        from_date: $("#filter-from-date").val() || "",
+        to_date: $("#filter-to-date").val() || ""
     };
 }
 
@@ -1838,7 +1913,9 @@ function update_active_filter_count() {
         $("#filter-project").val(),
         $("#filter-employee").val(),
         $("#filter-status").val(),
-        $("#filter-priority").val()
+        $("#filter-priority").val(),
+        $("#filter-from-date").val(),
+        $("#filter-to-date").val()
     ].filter(value => value !== "").length;
 
     const $badge = $("#active-filter-count");

@@ -72,6 +72,21 @@ function mp_render(projects) {
 }
 
 
+function mp_status_class(status) {
+    const key = String(status || "").trim().toLowerCase();
+
+    if (key === "completed") {
+        return "mp-status--completed";
+    }
+
+    if (key === "cancelled") {
+        return "mp-status--cancelled";
+    }
+
+    return "mp-status--open";
+}
+
+
 function mp_card_html(project) {
     const total = Number(project.total_tasks) || 0;
     const open = Number(project.open_tasks) || 0;
@@ -80,13 +95,19 @@ function mp_card_html(project) {
         project.project_name || project.project
     );
     const id = frappe.utils.escape_html(project.project);
+    const status = project.status || "Open";
+    const status_label = frappe.utils.escape_html(status);
+    const status_class = mp_status_class(status);
 
     return `
         <div class="mp-card" role="button" tabindex="0"
              data-project="${id}" title="${id}">
             <div class="mp-card-accent${overdue ? " mp-card-accent--alert" : ""}"></div>
             <div class="mp-card-body">
-                <div class="mp-card-name">${name}</div>
+                <div class="mp-card-head">
+                    <div class="mp-card-name">${name}</div>
+                    <span class="mp-status ${status_class}">${status_label}</span>
+                </div>
                 <div class="mp-card-stats">
                     <span class="mp-stat"><strong>${total}</strong> total</span>
                     <span class="mp-stat"><strong>${open}</strong> open</span>
@@ -184,7 +205,8 @@ frappe.pages["my-projects"].on_page_load = function (wrapper) {
     const page = frappe.ui.make_app_page({
         parent: wrapper,
         title: "My Projects",
-        single_column: true
+        single_column: true,
+        hide_sidebar: true
     });
 
     $(page.main).html(mp_shell_html());
