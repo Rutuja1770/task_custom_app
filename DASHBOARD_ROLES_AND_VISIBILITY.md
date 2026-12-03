@@ -162,6 +162,7 @@ employees never see it (panel hidden + API raises `PermissionError`).
 ```
 CANDIDATES = users assigned to tasks in YOUR dashboard scope
              + users with an open Project-level ToDo on your scope projects
+             + your active direct and indirect reports
 BUSY       = any unfinished task (≠ Completed/Cancelled)
              with exp_end_date ≤ today + N days  ← includes OVERDUE tasks
 AVAILABLE  = CANDIDATES − BUSY
@@ -173,6 +174,10 @@ AVAILABLE  = CANDIDATES − BUSY
 - Busy check is global — tasks outside your scope still occupy the user
 - **Project assignees count**: assigning someone to a Project (Assign To on
   the project form) makes them a candidate even if they have no tasks
+- **Reporting employees count**: active direct and indirect reports are
+  candidates even if they have no project or task assignment. They still
+  need an enabled User account, and the normal busy-task and leave checks
+  still apply.
 
 **Controls:** day chips `1–7` + custom number input (1–30, default 7).
 

@@ -174,7 +174,7 @@ API prefix:
 | `get_project_filter_options()` | `[{value, label}]` | Main Manager → projects led by/HR-assigned to reporting tree; Task Manager → all; PM/HR → own lead/HR projects; others → projects with in-scope tasks |
 | `get_employee_filter_options()` | `[{value, label}]` | Main Manager → reporting tree; Task Manager → all active; PM/HR → employees with tasks in own projects + self; others → reporting tree |
 | `get_my_projects()` | `[{project, project_name, total_tasks, open_tasks, overdue_tasks}]` | Main Manager → hierarchy projects; Task Manager → all; PM/HR → own lead/HR projects; Employees → `[]` |
-| **`get_available_employees(days)`** | `[{user, full_name, email, designation}]` | **PM / Task Manager / Main Manager only** — others get `PermissionError`. Candidates = users assigned to tasks in your dashboard scope + users with an open Project-level ToDo on your scope projects; busy = any unfinished task due ≤ today + days (global, incl. overdue); returns candidates − busy. `days` clamped 1–30 (default 7) |
+| **`get_available_employees(days)`** | `[{user, full_name, email, designation}]` | **PM / Task Manager / Main Manager only** — others get `PermissionError`. Candidates = users assigned to tasks in your dashboard scope + users with an open Project-level ToDo on your scope projects + active direct/indirect reports; busy = any unfinished task due ≤ today + days (global, incl. overdue); returns candidates − busy. `days` clamped 1–30 (default 7) |
 | **`hr_user_query(...)`** | link-search rows | `Project.custom_hr_user` dropdown — only enabled users with `HR Manager` / `HR User` roles |
 | **`get_task_list_data(...)`** | `{rows, total, limit, offset}` | **KPI-consistent paginated table** — see §3.5 |
 

@@ -911,19 +911,12 @@ function load_dashboard_context(done) {
 
 function apply_dashboard_context() {
     const label = dashboard_context.scope_label || "My";
-    const is_project_scope = label === "Project";
 
     $("#kpi-total-label").text(`${label} Tasks`);
-    $("#kpi-overdue-label").text(
-        is_project_scope ? "Overdue Tasks" : `${label} Overdue`
-    );
-    $("#kpi-critical-label").text(
-        is_project_scope ? "Critical Tasks" : `${label} Critical`
-    );
-    $("#kpi-completed-label").text(`${label} Completed`);
-    $("#kpi-today-label").text(
-        is_project_scope ? "Today's Tasks" : `${label} Today`
-    );
+    $("#kpi-overdue-label").text(`${label} Overdue Tasks`);
+    $("#kpi-critical-label").text(`${label} Critical Tasks`);
+    $("#kpi-completed-label").text(`${label} Completed Tasks`);
+    $("#kpi-today-label").text(`${label} Today's Tasks`);
 
     if (dashboard_context.can_view_team) {
         $("#team-tab").prop("hidden", false);

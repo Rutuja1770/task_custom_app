@@ -1541,6 +1541,14 @@ def get_available_employees(days=7):
     # Project-level assignees (open ToDo on in-scope projects).
     candidates.update(_get_scope_project_assignees())
 
+    # Include active direct and indirect reports even when they have no
+    # task or project assignment yet.
+    reporting_users = set(
+        get_reporting_employee_users(frappe.session.user)
+    )
+    reporting_users.discard(frappe.session.user)
+    candidates.update(reporting_users)
+
     if not candidates:
         return []
 
