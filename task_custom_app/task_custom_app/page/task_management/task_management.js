@@ -556,7 +556,7 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
         $("#filter-employee").val("");
         $("#filter-status").val("");
         $("#filter-priority").val("");
-        $("#filter-from-date").val("");
+        $("#filter-from-date").val("2026-11-01");
         $("#filter-to-date").val("");
 
         table_state.offset = 0;
@@ -572,7 +572,7 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
 
 
     $main.on("click", "#new-task-btn", function () {
-        frappe.new_doc("Task");
+        frappe.set_route("Form", "Task", "new");
     });
 
 
@@ -635,7 +635,12 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
     // Quick KPI cards: My Projects opens its own screen; the rest toggle panels
     $main.on("click", ".quick-kpi-card", function () {
         if (this.id === "qp-my-projects") {
-            frappe.set_route("my-projects");
+            const filters = get_dashboard_filters();
+
+            frappe.set_route("my-projects", {
+                from_date: filters.from_date,
+                to_date: filters.to_date
+            });
             return;
         }
 
@@ -657,7 +662,7 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
     // My Projects KPI: create a new project without toggling the panel
     $main.on("click", "#qp-add-project", function (e) {
         e.stopPropagation();
-        frappe.new_doc("Project");
+        frappe.set_route("Form", "Project", "new");
     });
 
     $main.on("keydown", "#qp-add-project", function (e) {
@@ -1087,9 +1092,18 @@ function load_my_projects() {
 
     $("#qp-projects-hint").text(hint);
 
-    call_task_api("get_my_projects", {}, function (projects) {
-        render_my_projects(projects || []);
-    });
+    const filters = get_dashboard_filters();
+
+    call_task_api(
+        "get_my_projects",
+        {
+            from_date: filters.from_date,
+            to_date: filters.to_date
+        },
+        function (projects) {
+            render_my_projects(projects || []);
+        }
+    );
 }
 
 

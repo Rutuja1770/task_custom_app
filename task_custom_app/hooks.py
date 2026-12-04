@@ -26,6 +26,7 @@ doctype_js = {
         "public/js/task.js",
         "public/js/task_progress.js",
         "public/js/task_activity_log.js",
+        "public/js/task_project_query.js",
     ],
     "Project": "public/js/project_custom.js"
 }
@@ -38,12 +39,18 @@ doctype_list_js = {
 
 doc_events = {
     "Task": {
-        "after_insert": (
-            "task_custom_app.integrations.task_notification.on_task_created"
-        ),
+        "after_insert": [
+            "task_custom_app.integrations.task_notification.on_task_created",
+            "task_custom_app.integrations.task_assignment.assign_document_to_creator",
+        ],
         "before_save": (
             "task_custom_app.integrations.task_notification.on_task_save"
         ),
+    },
+    "Project": {
+        "after_insert": [
+            "task_custom_app.integrations.task_assignment.assign_document_to_creator",
+        ],
     },
     "ToDo": {
         "after_insert": (

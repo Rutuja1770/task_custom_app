@@ -396,13 +396,13 @@ def get_dashboard_conditions(
         )
         params["priority"] = priority
 
-    # Date range filters on the task's expected end date.
+    # Date range filters on the task's creation date.
     if from_date:
-        conditions.append("DATE(t.exp_end_date) >= %(from_date)s")
+        conditions.append("DATE(t.creation) >= %(from_date)s")
         params["from_date"] = getdate(from_date)
 
     if to_date:
-        conditions.append("DATE(t.exp_end_date) <= %(to_date)s")
+        conditions.append("DATE(t.creation) <= %(to_date)s")
         params["to_date"] = getdate(to_date)
 
     return " AND ".join(conditions), params
@@ -1235,7 +1235,7 @@ def get_employee_filter_options():
 
 
 @frappe.whitelist()
-def get_my_projects():
+def get_my_projects(from_date=None, to_date=None):
     """Return the user's visible projects with task counts.
 
     Main Manager: projects led by/HR-assigned to their reporting tree.
@@ -1272,8 +1272,32 @@ def get_my_projects():
     if not project_names:
         return []
 
-    count_rows = frappe.db.sql(
-        f"""
+    project_filters = [["Project", "name", "in", project_names]]
+
+    if from_date:
+        project_filters.append(
+            ["Project", "creation", ">=", getdate(from_date)]
+        )
+
+    if to_date:
+        project_filters.append(
+            ["Project", "creation", "<", add_days(getdate(to_date), 1)]
+        )
+
+    projects = frappe.get_all(
+        "Project",
+        filters=project_filters,
+        fields=["name", "project_name", "status"],
+        order_by="project_name asc",
+        limit_page_length=0,
+    )
+
+    if not projects:
+        return []
+
+    visible_projects = [project.name for project in projects]
+
+    count_sql = """
         SELECT
             t.project,
             COUNT(*) AS total_tasks,
@@ -1289,21 +1313,23 @@ def get_my_projects():
         FROM `tabTask` t
         WHERE t.project IN %(projects)s
           AND COALESCE(t.status, '') != 'Cancelled'
-        GROUP BY t.project
-        """,
-        {"projects": tuple(project_names)},
-        as_dict=True,
-    )
+    """
+
+    count_params = {"projects": tuple(visible_projects)}
+
+    if from_date:
+        count_sql += " AND DATE(t.creation) >= %(from_date)s"
+        count_params["from_date"] = getdate(from_date)
+
+    if to_date:
+        count_sql += " AND DATE(t.creation) <= %(to_date)s"
+        count_params["to_date"] = getdate(to_date)
+
+    count_sql += " GROUP BY t.project"
+
+    count_rows = frappe.db.sql(count_sql, count_params, as_dict=True)
 
     counts = {row.project: row for row in count_rows}
-
-    projects = frappe.get_all(
-        "Project",
-        filters={"name": ["in", project_names]},
-        fields=["name", "project_name", "status"],
-        order_by="project_name asc",
-        limit_page_length=0,
-    )
 
     return [
         {

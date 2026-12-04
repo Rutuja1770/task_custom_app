@@ -1,8 +1,76 @@
 const MY_PROJECTS_API =
     "task_custom_app.task_custom_app.page.task_management.task_management";
 
+const MP_FILTERS_KEY = "task_dashboard_filters";
+
 let mp_root = null;
 let mp_show_count = 0;
+let mp_filters = null;
+
+
+function mp_route_value(value) {
+    if (value === undefined || value === null) {
+        return "";
+    }
+
+    if (typeof value !== "string") {
+        return value;
+    }
+
+    const trimmed = value.trim();
+
+    if (trimmed.startsWith('"') && trimmed.endsWith('"')) {
+        try {
+            return JSON.parse(trimmed);
+        } catch (e) {
+            return value;
+        }
+    }
+
+    return value;
+}
+
+
+function mp_read_filters() {
+    const opts = frappe.route_options || {};
+    const has_route_filters =
+        "from_date" in opts || "to_date" in opts;
+
+    let filters = {
+        from_date: mp_route_value(opts.from_date),
+        to_date: mp_route_value(opts.to_date)
+    };
+
+    if (has_route_filters) {
+        try {
+            sessionStorage.setItem(MP_FILTERS_KEY, JSON.stringify(filters));
+        } catch (e) {
+            // Ignore storage failures.
+        }
+    } else {
+        try {
+            const stored = sessionStorage.getItem(MP_FILTERS_KEY);
+
+            if (stored) {
+                const parsed = JSON.parse(stored);
+                filters = {
+                    from_date: parsed.from_date || "",
+                    to_date: parsed.to_date || ""
+                };
+            }
+        } catch (e) {
+            // Ignore malformed storage.
+        }
+    }
+
+    frappe.route_options = {};
+    mp_filters = filters;
+}
+
+
+function mp_get_filters() {
+    return mp_filters || { from_date: "", to_date: "" };
+}
 
 
 function mp_load() {
@@ -18,6 +86,7 @@ function mp_load() {
 
     frappe.call({
         method: `${MY_PROJECTS_API}.get_my_projects`,
+        args: mp_get_filters(),
         callback: function (r) {
             if (r.exc) {
                 $grid.html(mp_error_html(r.exc));
@@ -177,7 +246,7 @@ function mp_bind_events() {
 
     mp_root.on("click", "#mp-add, [data-add-project]", function (event) {
         event.stopPropagation();
-        frappe.new_doc("Project");
+        frappe.set_route("Form", "Project", "new");
     });
 
     mp_root.on("click", "[data-retry]", function () {
@@ -219,6 +288,7 @@ frappe.pages["my-projects"].on_page_load = function (wrapper) {
     );
 
     mp_bind_events();
+    mp_read_filters();
     mp_load();
 };
 
@@ -227,6 +297,7 @@ frappe.pages["my-projects"].on_page_show = function () {
     mp_show_count += 1;
 
     if (mp_show_count > 1 && mp_root) {
+        mp_read_filters();
         mp_load();
     }
 };
