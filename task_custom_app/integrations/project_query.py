@@ -6,15 +6,12 @@ import frappe
 def project_query(doctype, txt, searchfield, start, page_len, filters):
     """Link query for Task.project.
 
-    Administrator and Level 1 users see all projects. Everyone else only
-    sees projects they are assigned to: project lead, project HR, project
-    user, or projects where the user has assigned tasks.
+    Only Administrator sees every project. Every other user sees only the
+    projects they are actually assigned to on the Project itself: the
+    Assign feature (Project._assign), project lead, project HR, or the
+    project's Project User table. Task assignments do not add projects.
     """
     user = frappe.session.user
-
-    from task_custom_app.task_custom_app.page.task_management.task_management import (
-        is_level_1,
-    )
 
     txt_filters = None
 
@@ -24,7 +21,7 @@ def project_query(doctype, txt, searchfield, start, page_len, filters):
             ["Project", "project_name", "like", f"%{txt}%"],
         ]
 
-    if is_level_1(user):
+    if user == "Administrator":
         projects = frappe.get_all(
             "Project",
             filters={},
@@ -41,6 +38,16 @@ def project_query(doctype, txt, searchfield, start, page_len, filters):
         ]
 
     project_names = set()
+
+    # Projects assigned to the user through the Assign feature.
+    project_names.update(
+        frappe.get_all(
+            "Project",
+            filters={"_assign": ["like", f'%"{user}"%']},
+            pluck="name",
+            limit_page_length=0,
+        )
+    )
 
     project_names.update(
         frappe.get_all(
@@ -68,30 +75,6 @@ def project_query(doctype, txt, searchfield, start, page_len, filters):
             limit_page_length=0,
         )
     )
-
-    assigned_tasks = frappe.get_all(
-        "ToDo",
-        filters={
-            "allocated_to": user,
-            "reference_type": "Task",
-            "status": ["!=", "Cancelled"],
-        },
-        pluck="reference_name",
-        limit_page_length=0,
-    )
-
-    if assigned_tasks:
-        project_names.update(
-            frappe.get_all(
-                "Task",
-                filters={
-                    "name": ["in", assigned_tasks],
-                    "project": ["!=", ""],
-                },
-                pluck="project",
-                limit_page_length=0,
-            )
-        )
 
     if not project_names:
         return []

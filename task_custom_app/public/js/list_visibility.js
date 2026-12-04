@@ -2,11 +2,17 @@ frappe.listview_settings["Task"] = {
     onload(listview) {
         restrict_list_view(listview, resolve_task_scope);
     },
+    primary_action() {
+        frappe.set_route("Form", "Task", "new");
+    },
 };
 
 frappe.listview_settings["Project"] = {
     onload(listview) {
         restrict_list_view(listview, resolve_project_scope);
+    },
+    primary_action() {
+        frappe.set_route("Form", "Project", "new");
     },
 };
 
