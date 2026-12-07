@@ -187,7 +187,18 @@ function bind_entry_clicks($section, entries) {
 function show_entry_dialog(entry) {
     const esc = frappe.utils.escape_html;
 
-    const rows = [
+    let description = "";
+    if (entry.description_html) {
+        description = frappe.format(entry.description_html, {
+            fieldtype: "Text Editor",
+            parent: "Timesheet Detail",
+            fieldname: "custom_work_description",
+        });
+    } else if (entry.description) {
+        description = `<p>${esc(entry.description)}</p>`;
+    }
+
+    const fields = [
         [__("Person"), esc(entry.user || "-")],
         [__("Date"), esc(format_date(entry.date))],
         [__("Time"), esc(time_range(entry) || "-")],
@@ -195,22 +206,46 @@ function show_entry_dialog(entry) {
         [__("Activity Type"), esc(entry.activity_type || "-")],
         [__("Status"), esc(entry.status || "-")],
         [__("Timesheet"), esc(entry.timesheet || "-")],
-        [__("Description"), esc(entry.description || "-")],
-    ]
+    ];
+
+    const rows = fields
         .map(
-            (row) =>
-                `<tr><td class="tal-dt-k">${row[0]}</td><td class="tal-dt-v">${row[1]}</td></tr>`
+            (row) => `
+            <div class="tal-dt-row">
+                <span class="tal-dt-k">${row[0]}</span>
+                <span class="tal-dt-v">${row[1]}</span>
+            </div>`
         )
         .join("");
 
+    const details_html = `
+        <div class="tal-detail">
+            <div class="tal-detail-grid">${rows}</div>
+            <div class="tal-desc-card">
+                <div class="tal-desc-card-head">
+                    <span class="tal-desc-card-title">${__(
+                        "Work Description"
+                    )}</span>
+                </div>
+                <div class="tal-desc-card-body">
+                    ${
+                        description ||
+                        `<span class="tal-desc-empty">${__(
+                            "No description provided"
+                        )}</span>`
+                    }
+                </div>
+            </div>
+        </div>`;
+
     const dialog = new frappe.ui.Dialog({
         title: __("Work Log Details"),
-        size: "small",
+        size: "large",
         fields: [
             {
                 fieldtype: "HTML",
                 fieldname: "details",
-                options: `<table class="tal-detail-table">${rows}</table>`,
+                options: details_html,
             },
         ],
         primary_action_label: __("Open Timesheet"),
@@ -327,12 +362,51 @@ function ensure_activity_styles() {
         .tal-entry-work { cursor: pointer; }
         .tal-entry-work:hover .tal-name { color: #3a5bd9; }
         .tal-entry-work:hover .tal-desc { background: #f2f4f7; }
-        .tal-detail-table { width: 100%; border-collapse: collapse; font-size: 12px; }
-        .tal-detail-table td {
-            padding: 7px 0; vertical-align: top; border-bottom: 1px solid #f2f4f7;
+        .tal-detail { display: flex; flex-direction: column; gap: 16px; }
+        .tal-detail-grid { display: flex; flex-direction: column; }
+        .tal-dt-row {
+            display: flex; align-items: flex-start; gap: 16px;
+            padding: 11px 4px; border-bottom: 1px solid #f2f4f7;
+            font-size: 13px;
         }
-        .tal-dt-k { width: 120px; color: #667085; }
-        .tal-dt-v { color: #101828; word-break: break-word; white-space: pre-wrap; }
+        .tal-dt-row:last-child { border-bottom: none; }
+        .tal-dt-k {
+            flex: 0 0 132px; color: #667085; font-weight: 500;
+            white-space: nowrap;
+        }
+        .tal-dt-v {
+            flex: 1; min-width: 0; color: #101828;
+            word-break: break-word;
+        }
+        .tal-desc-card {
+            border: 1px solid #eaecf0; border-radius: 10px;
+            overflow: hidden; background: #fff;
+        }
+        .tal-desc-card-head {
+            padding: 10px 16px; background: #f9fafb;
+            border-bottom: 1px solid #eaecf0;
+        }
+        .tal-desc-card-title {
+            font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+            text-transform: uppercase; color: #667085;
+        }
+        .tal-desc-card-body {
+            padding: 14px 16px; max-height: 340px; overflow: auto;
+            font-size: 13px; color: #344054; line-height: 1.6;
+        }
+        .tal-desc-card-body .ql-editor {
+            padding: 0; white-space: normal;
+            min-height: 0; height: auto;
+        }
+        .tal-desc-card-body p { margin: 0 0 8px; }
+        .tal-desc-card-body p:last-child { margin-bottom: 0; }
+        .tal-desc-card-body img {
+            max-width: 100%; height: auto; border-radius: 8px;
+            display: block; margin: 8px 0;
+        }
+        .tal-desc-card-body iframe,
+        .tal-desc-card-body video { max-width: 100%; border-radius: 8px; }
+        .tal-desc-empty { color: #98a2b3; font-style: italic; }
         .tal-empty, .tal-loading {
             font-size: 11px; color: #98a2b3; padding: 8px 0; text-align: center;
         }

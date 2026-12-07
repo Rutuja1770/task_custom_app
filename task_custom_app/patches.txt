@@ -12,3 +12,5 @@ task_custom_app.patches.add_fields_on_task
 task_custom_app.patches.add_project_lead_field
 task_custom_app.patches.add_hr_field_on_project
 task_custom_app.patches.add_level_1_field_on_user
+task_custom_app.patches.add_timesheet_work_description_field
+task_custom_app.patches.add_task_work_description_field

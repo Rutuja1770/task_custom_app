@@ -3,11 +3,12 @@
 
 """Task progress updates backed by ERPNext Timesheets.
 
-This module lets a user log a progress update directly from a Task. It:
-  * reads existing time logs (Activity Type / From / To / Hrs) from the
+This module lets a user log and edit progress updates directly from a Task. It:
+  * reads the time logs (Activity Type / From / To / Hrs) of the Draft
     Timesheet child table ``time_logs`` (doctype: Timesheet Detail),
   * saves the Task's progress status (``custom_task_status``),
-  * creates or appends to a Draft Timesheet for the current user.
+  * creates a Draft Timesheet when needed and updates / appends / removes its
+    rows in place for the current user.
 
 No core ERPNext/Frappe file is modified. Everything is added by this app.
 """
@@ -66,7 +67,7 @@ def _validate_row(idx, row):
         frappe.throw(_("Row {0}: Enter a To Time or Hours value.").format(idx))
 
 
-def _build_row(task_doc, project_name, row, progress_status=None):
+def _computed_hours(row):
     from_time = row.get("from_time")
     to_time = row.get("to_time")
     hours = flt(row.get("hours"))
@@ -81,14 +82,19 @@ def _build_row(task_doc, project_name, row, progress_status=None):
     elif hours < 0:
         frappe.throw(_("Hours cannot be negative."))
 
+    return hours
+
+
+def _build_row(task_doc, project_name, row, progress_status=None):
     return {
         "doctype": "Timesheet Detail",
         "activity_type": row.get("activity_type"),
-        "from_time": from_time,
-        "to_time": to_time,
-        "hours": hours,
+        "from_time": row.get("from_time"),
+        "to_time": row.get("to_time"),
+        "hours": _computed_hours(row),
         "completed": 1 if _as_bool(row.get("completed")) else 0,
         "description": row.get("description") or "",
+        "custom_work_description": row.get("description") or "",
         "custom_progress_status": progress_status or "",
         "project": task_doc.project,
         "task": task_doc.name,
@@ -148,18 +154,43 @@ def get_progress_context(task):
 
     time_logs = []
     if timesheet_name:
-        timesheet = frappe.get_doc("Timesheet", timesheet_name)
-        for row in timesheet.time_logs:
-            if row.task == task_doc.name:
-                time_logs.append(
-                    {
-                        "activity_type": row.activity_type,
-                        "from_time": str(row.from_time or ""),
-                        "to_time": str(row.to_time or ""),
-                        "hours": flt(row.hours),
-                        "completed": 1 if row.completed else 0,
-                    }
-                )
+        rows = frappe.db.sql(
+            """
+            SELECT
+                tsd.name,
+                tsd.activity_type,
+                tsd.from_time,
+                tsd.to_time,
+                tsd.hours,
+                tsd.completed,
+                tsd.description,
+                tsd.custom_work_description,
+                tsd.custom_progress_status AS progress_status
+            FROM `tabTimesheet Detail` tsd
+            WHERE tsd.parent = %(timesheet)s
+              AND tsd.task = %(task)s
+              AND tsd.parenttype = 'Timesheet'
+            ORDER BY tsd.idx ASC, tsd.creation ASC
+            """,
+            {"task": task_doc.name, "timesheet": timesheet_name},
+            as_dict=True,
+        )
+        time_logs = [
+            {
+                "name": row.name,
+                "timesheet": timesheet_name,
+                "activity_type": row.activity_type,
+                "from_time": str(row.from_time or ""),
+                "to_time": str(row.to_time or ""),
+                "hours": flt(row.hours),
+                "completed": 1 if row.completed else 0,
+                "description": row.custom_work_description
+                or row.description
+                or "",
+                "progress_status": row.progress_status or "",
+            }
+            for row in rows
+        ]
 
     return {
         "task": {
@@ -213,9 +244,17 @@ def save_progress_update(task, progress_status=None, time_logs=None, note=None):
     task_doc = frappe.get_doc("Task", task)
     frappe.has_permission("Task", ptype="write", doc=task_doc, throw=True)
 
-    rows = _parse_time_logs(time_logs)
-    if not rows:
+    rows = [
+        row
+        for row in _parse_time_logs(time_logs)
+        if row.get("activity_type") or row.get("from_time") or row.get("to_time")
+    ]
+
+    if not rows and not progress_status:
         frappe.throw(_("Please add at least one progress update row."))
+
+    # An explicit, empty grid means the user removed every entry.
+    delete_all = time_logs is not None and not rows
 
     for idx, row in enumerate(rows, start=1):
         _validate_row(idx, row)
@@ -227,8 +266,13 @@ def save_progress_update(task, progress_status=None, time_logs=None, note=None):
         if (progress_status or "").strip().lower() == "closed":
             # "Closed" progress status completes the task and runs the normal
             # completion hooks (completed_by/on, assignments, progress = 100).
-            task_doc.status = "Completed"
-            task_doc.save()
+            if task_doc.status != "Completed":
+                task_doc.status = "Completed"
+                task_doc.save()
+            else:
+                frappe.db.set_value(
+                    "Task", task_doc.name, "custom_task_status", progress_status
+                )
         else:
             frappe.db.set_value(
                 "Task", task_doc.name, "custom_task_status", progress_status
@@ -237,6 +281,40 @@ def save_progress_update(task, progress_status=None, time_logs=None, note=None):
     employee = _get_employee()
     project_name = _get_project_name(task_doc.project)
     timesheet_name = _find_timesheet(task_doc.name, employee, task_doc.project)
+
+    if not rows:
+        if delete_all and timesheet_name:
+            timesheet = frappe.get_doc("Timesheet", timesheet_name)
+            remaining = [
+                child
+                for child in timesheet.get("time_logs", [])
+                if child.task != task_doc.name
+            ]
+
+            if not remaining:
+                frappe.throw(
+                    _(
+                        "A Timesheet must have at least one entry. "
+                        "Add a row or delete the Draft Timesheet manually."
+                    )
+                )
+
+            for child in list(timesheet.get("time_logs", [])):
+                if child.task == task_doc.name:
+                    timesheet.remove(child)
+
+            timesheet.save(ignore_permissions=True)
+            return {
+                "timesheet": timesheet.name,
+                "total_hours": flt(timesheet.total_hours),
+                "progress_status": task_doc.get("custom_task_status"),
+            }
+
+        return {
+            "timesheet": timesheet_name,
+            "total_hours": 0,
+            "progress_status": task_doc.get("custom_task_status"),
+        }
 
     # 2) Load or create the Draft Timesheet for this task/user.
     if timesheet_name:
@@ -257,12 +335,41 @@ def save_progress_update(task, progress_status=None, time_logs=None, note=None):
     if note:
         timesheet.note = note
 
-    # 3) Append the new time logs (project/task are auto-filled).
+    # 3) Update rows that already belong to this Draft Timesheet, append the
+    #    new ones and drop rows the user removed from the grid.
+    existing = {
+        child.name: child
+        for child in timesheet.get("time_logs", [])
+        if child.name and child.task == task_doc.name
+    }
+    kept = set()
+
     for row in rows:
-        timesheet.append(
-            "time_logs",
-            _build_row(task_doc, project_name, row, progress_status),
-        )
+        child = existing.get(row.get("name"))
+        if not child:
+            timesheet.append(
+                "time_logs",
+                _build_row(task_doc, project_name, row, progress_status),
+            )
+            continue
+
+        child.activity_type = row.get("activity_type")
+        child.from_time = row.get("from_time")
+        child.to_time = row.get("to_time")
+        child.hours = _computed_hours(row)
+        child.project = task_doc.project
+        child.task = task_doc.name
+        child.project_name = project_name
+
+        if "description" in row:
+            child.description = row.get("description") or ""
+            child.custom_work_description = row.get("description") or ""
+
+        kept.add(child.name)
+
+    for child in list(timesheet.get("time_logs", [])):
+        if child.name and child.task == task_doc.name and child.name not in kept:
+            timesheet.remove(child)
 
     timesheet.save(ignore_permissions=True)
 

@@ -28,6 +28,7 @@ def get_activity_log(task):
             tsd.hours,
             tsd.completed,
             tsd.description,
+            tsd.custom_work_description,
             tsd.from_time,
             tsd.to_time,
             tsd.creation AS row_creation,
@@ -62,6 +63,10 @@ def get_activity_log(task):
         total_hours += hours
         workers.add(worker["value"])
 
+        description_html = (
+            row.custom_work_description or row.description or ""
+        )
+
         entries.append(
             {
                 "user": worker["label"],
@@ -73,7 +78,8 @@ def get_activity_log(task):
                 "hours": hours,
                 "activity_type": row.activity_type,
                 "status": row.progress_status,
-                "description": strip_html(row.description or "").strip(),
+                "description": strip_html(description_html).strip(),
+                "description_html": description_html,
                 "completed": bool(row.completed),
                 "timesheet": row.timesheet,
             }
