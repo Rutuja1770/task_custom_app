@@ -22,7 +22,7 @@ let last_overdue_count = 0;
 let last_upcoming_count = 0;
 let last_upcoming_urgent = 0;
 
-let employee_days = 7;
+const employee_days = 7;
 
 
 function can_view_all_tasks() {
@@ -233,32 +233,6 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
                 <!-- Available Employees panel (opens from KPI) -->
                 <section class="dashboard-panel employees-panel"
                          id="employees-panel" hidden>
-                    <div class="employees-toolbar">
-                        <span class="employees-toolbar-label">Next</span>
-                        <div class="employee-days" id="employee-days"
-                             role="group" aria-label="Days window">
-                            <button type="button" class="employee-day-chip"
-                                    data-days="1">1</button>
-                            <button type="button" class="employee-day-chip"
-                                    data-days="2">2</button>
-                            <button type="button" class="employee-day-chip"
-                                    data-days="3">3</button>
-                            <button type="button" class="employee-day-chip"
-                                    data-days="4">4</button>
-                            <button type="button" class="employee-day-chip"
-                                    data-days="5">5</button>
-                            <button type="button" class="employee-day-chip"
-                                    data-days="6">6</button>
-                            <button type="button" class="employee-day-chip active"
-                                    data-days="7">7</button>
-                        </div>
-                        <input type="number" id="employee-days-input"
-                               class="form-control employee-days-input"
-                               min="1" max="30" value="7"
-                               aria-label="Custom days" />
-                        <span class="employees-toolbar-label">days</span>
-                    </div>
-
                     <div class="employees-grid" id="employees-grid"></div>
                 </section>
 
@@ -621,15 +595,6 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
             e.preventDefault();
             $(this).trigger("click");
         }
-    });
-
-    // Available Employees: day chips + custom days input
-    $main.on("click", ".employee-day-chip", function () {
-        set_employee_days($(this).attr("data-days"));
-    });
-
-    $main.on("change", "#employee-days-input", function () {
-        set_employee_days($(this).val());
     });
 
     // Quick KPI cards: My Projects opens its own screen; the rest toggle panels
@@ -1187,28 +1152,13 @@ function render_available_employees(users) {
     const $grid = $("#employees-grid");
     const count = users.length;
 
-    const window_end = frappe.datetime
-        .add_days(frappe.datetime.get_today(), employee_days)
-        .substring(0, 10);
-
-    let window_label = window_end;
-
-    try {
-        window_label = frappe.datetime.str_to_user(window_end) || window_end;
-    } catch (e) {
-        // keep raw date
-    }
-
     $("#qp-employees-count").text(count);
-    $("#qp-employees-hint").text(
-        `No pending tasks due till ${frappe.utils.escape_html(window_label)}`
-    );
+    $("#qp-employees-hint").text("No open assigned tasks");
 
     if (!count) {
         $grid.html(
             `<div class="employees-empty">
-                No available users for the next
-                ${employee_days} day${employee_days === 1 ? "" : "s"}.
+                No available users right now.
             </div>`
         );
         return;
@@ -1248,20 +1198,6 @@ function render_available_employees(users) {
         .join("");
 
     $grid.html(html);
-}
-
-
-function set_employee_days(days) {
-    days = Math.max(1, Math.min(30, parseInt(days, 10) || 7));
-
-    employee_days = days;
-    $("#employee-days-input").val(days);
-    $("#employee-days .employee-day-chip").removeClass("active");
-    $(
-        `#employee-days .employee-day-chip[data-days="${days}"]`
-    ).addClass("active");
-
-    load_available_employees();
 }
 
 

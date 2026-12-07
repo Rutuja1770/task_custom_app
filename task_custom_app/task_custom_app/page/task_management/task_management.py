@@ -1528,9 +1528,10 @@ def get_available_employees(days=7):
     Candidates = users assigned to tasks inside the caller's dashboard
     scope, plus users assigned to in-scope projects (open Project-level
     ToDo). Busy = any user with an unfinished task (not Completed or
-    Cancelled) due on or before the end of the window — overdue pending
-    tasks count as busy, and tasks outside the caller's scope still
-    occupy the user. Available = candidates − busy.
+    Cancelled) assigned to them, regardless of due date — tasks outside
+    the caller's scope still occupy the user. Available = candidates -
+    busy, so a user with no assigned task or only completed tasks stays
+    available.
     """
 
     if not can_view_employees():
@@ -1578,20 +1579,17 @@ def get_available_employees(days=7):
     if not candidates:
         return []
 
-    # Busy: unfinished tasks due on or before the window end
-    # (global — includes overdue and other-scope tasks).
+    # Busy: anyone holding an unfinished task (global — includes
+    # other-scope tasks). Due dates are ignored; only task status
+    # matters, so a user with no assigned task or only completed
+    # tasks stays available.
     busy_rows = frappe.db.sql(
         """
         SELECT t._assign
         FROM `tabTask` t
         WHERE COALESCE(t.status, '') NOT IN ('Completed', 'Cancelled')
-          AND t.exp_end_date IS NOT NULL
-          AND DATE(t.exp_end_date) <= DATE_ADD(
-              CURDATE(), INTERVAL %(days)s DAY
-          )
           AND COALESCE(t._assign, '') != ''
         """,
-        {"days": max(days - 1, 0)},
         as_dict=True,
     )
 

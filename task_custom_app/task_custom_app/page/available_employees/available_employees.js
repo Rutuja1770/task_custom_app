@@ -2,7 +2,7 @@ const AE_API =
     "task_custom_app.task_custom_app.page.task_management.task_management";
 
 let ae_root = null;
-let ae_days = 7;
+const ae_days = 7;
 let ae_show_count = 0;
 let ae_context = {
     can_view_employees: false,
@@ -26,15 +26,6 @@ function ae_shell_html() {
                         Refresh
                     </button>
                 </div>
-            </div>
-
-            <div class="ae-toolbar" id="ae-toolbar">
-                <span class="ae-toolbar-label">Next</span>
-                <input type="number" id="ae-days-input"
-                       class="form-control ae-days-input"
-                       min="1" max="30" value="7"
-                       aria-label="Days" />
-                <span class="ae-toolbar-label">days</span>
             </div>
 
             <p class="ae-note" id="ae-note"></p>
@@ -71,7 +62,6 @@ function ae_load() {
     const $grid = ae_root.find("#ae-grid");
 
     if (!ae_context.can_view_employees) {
-        ae_root.find("#ae-toolbar").prop("hidden", true);
         ae_root.find("#ae-note").text("");
         ae_root.find("#ae-meta").text("Not available for your role");
         $grid.html(`
@@ -81,9 +71,6 @@ function ae_load() {
             </div>`);
         return;
     }
-
-    ae_root.find("#ae-toolbar").prop("hidden", false);
-    ae_root.find("#ae-days-input").val(ae_days);
 
     $grid.html(
         '<div class="ae-loading"><span class="ae-spinner"></span> Loading employees…</div>'
@@ -112,28 +99,13 @@ function ae_load() {
 function ae_render(users) {
     const count = users.length;
 
-    const window_end = frappe.datetime
-        .add_days(frappe.datetime.get_today(), ae_days - 1)
-        .substring(0, 10);
-
-    let window_label = window_end;
-
-    try {
-        window_label =
-            frappe.datetime.str_to_user(window_end) || window_end;
-    } catch (e) {
-        // keep raw date
-    }
-
     ae_root.find("#ae-meta").html(
-        `${count} available employee${count === 1 ? "" : "s"} ` +
-            `<span class="ae-sep">·</span> ` +
-            `Next ${ae_days} day${ae_days === 1 ? "" : "s"}`
+        `${count} available employee${count === 1 ? "" : "s"}`
     );
 
     const note = ae_context.is_level_1
         ? "Active employees only · excludes anyone on leave for the whole window · excludes anyone with an open assigned task"
-        : `No pending tasks due till ${frappe.utils.escape_html(window_label)}`;
+        : "No open assigned tasks";
 
     ae_root.find("#ae-note").text(note);
 
@@ -143,7 +115,7 @@ function ae_render(users) {
         $grid.html(`
             <div class="ae-empty">
                 <h3>No available employees</h3>
-                <p>Everyone matching your rule set is busy in this window.</p>
+                <p>Everyone matching your rule set is busy.</p>
             </div>`);
         return;
     }
@@ -196,16 +168,6 @@ function ae_error_html(message) {
 }
 
 
-function ae_set_days(days) {
-    days = Math.max(1, Math.min(30, parseInt(days, 10) || 7));
-
-    ae_days = days;
-    ae_root.find("#ae-days-input").val(days);
-
-    ae_load();
-}
-
-
 function ae_bind_events() {
     if (!ae_root) {
         return;
@@ -217,10 +179,6 @@ function ae_bind_events() {
 
     ae_root.on("click", "#ae-refresh", function () {
         ae_load();
-    });
-
-    ae_root.on("change", "#ae-days-input", function () {
-        ae_set_days($(this).val());
     });
 
     ae_root.on("click", "[data-retry]", function () {
