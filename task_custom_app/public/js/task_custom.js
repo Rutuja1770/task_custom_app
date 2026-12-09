@@ -352,14 +352,15 @@ frappe.ui.form.on("Task", {
 
 
 // ====================================
-// Default "Assign to me" on Task ToDo
+// Task "Add to ToDo" behavior
 // ====================================
-// When the "Add to ToDo" dialog is opened on a Task, pre-tick the
-// "Assign to me" checkbox and pre-fill the current user. If the user
-// unchecks it and clicks Add, the current user's assignment is removed
-// so the Task is no longer assigned to them (only the selected users
-// remain). Implemented by extending the dialog methods only (no core
-// file is overridden).
+// - First open after a Task is created: check "Assign to me", pre-fill the
+//   current user and auto-submit the Add action.
+// - Later opens: the checkbox reflects whether the current user is actually
+//   assigned, so unchecking/removing stays removed and is not re-checked.
+// - Unchecking on an open dialog removes the current user's assignment.
+// Implemented by extending the existing dialog methods only (no core file
+// is overridden).
 
 function is_task_assign_dialog(dialog) {
     return (
@@ -368,39 +369,66 @@ function is_task_assign_dialog(dialog) {
     );
 }
 
-function patch_assign_to_dialog_defaults_for_task() {
-    const proto =
-        frappe.ui.form.AssignToDialog &&
-        frappe.ui.form.AssignToDialog.prototype;
+function is_current_user_assigned(frm) {
+    try {
+        const docinfo = frm && frm.get_docinfo ? frm.get_docinfo() : null;
+        const rows = (docinfo && docinfo.assignments) || [];
 
-    if (!proto || proto.__assign_me_default_patched) {
+        return rows.some(function (row) {
+            const owner = typeof row === "string" ? row : row && row.owner;
+            return owner === frappe.session.user;
+        });
+    } catch (e) {
+        return false;
+    }
+}
+
+function set_assign_dialog_values(dialog, checked) {
+    if (!dialog) {
         return;
     }
 
-    const original_get_fields = proto.get_fields;
+    const assign_to_me = dialog.get_field("assign_to_me");
+    const assign_to = dialog.get_field("assign_to");
 
-    proto.get_fields = function () {
-        const fields = original_get_fields.apply(this, arguments);
+    if (assign_to_me && assign_to_me.set_input) {
+        assign_to_me.set_input(checked ? 1 : 0);
+    }
 
-        try {
-            if (is_task_assign_dialog(this) && Array.isArray(fields)) {
-                fields.forEach(function (field) {
-                    if (field.fieldname === "assign_to_me") {
-                        field.default = 1;
-                    }
-                    if (field.fieldname === "assign_to") {
-                        field.default = [frappe.session.user];
-                    }
-                });
+    if (assign_to && assign_to.set_input) {
+        assign_to.set_input(checked ? [frappe.session.user] : []);
+    }
+}
+
+function sync_assign_to_required(dialog) {
+    if (!dialog || !dialog.dialog) {
+        return;
+    }
+
+    const checked = dialog.dialog.get_value("assign_to_me");
+    dialog.dialog.set_df_property("assign_to", "reqd", checked ? 1 : 0);
+}
+
+function remove_self_assignment(dialog) {
+    if (!dialog || !dialog.doctype || !dialog.docname) {
+        return Promise.resolve([]);
+    }
+
+    return frappe
+        .xcall("frappe.desk.form.assign_to.remove", {
+            doctype: dialog.doctype,
+            name: dialog.docname,
+            assign_to: frappe.session.user
+        })
+        .then(function (assignments) {
+            if (dialog.frm && dialog.frm.assign_to) {
+                dialog.frm.assign_to.render(assignments);
             }
-        } catch (e) {
-            console.error("Task assign-to-me default failed", e);
-        }
-
-        return fields;
-    };
-
-    proto.__assign_me_default_patched = true;
+            return assignments;
+        })
+        .catch(function () {
+            return [];
+        });
 }
 
 function patch_assign_to_dialog_uncheck_removes_self() {
@@ -413,6 +441,7 @@ function patch_assign_to_dialog_uncheck_removes_self() {
     }
 
     const original_make = proto.make;
+    const original_assign_to_me = proto.assign_to_me;
 
     proto.make = function () {
         original_make.apply(this, arguments);
@@ -447,18 +476,9 @@ function patch_assign_to_dialog_uncheck_removes_self() {
 
                     // The checkbox is unchecked: drop the current user's
                     // assignment (if any), then add the selected users.
-                    return frappe
-                        .xcall("frappe.desk.form.assign_to.remove", {
-                            doctype: me.doctype,
-                            name: me.docname,
-                            assign_to: frappe.session.user
-                        })
-                        .catch(function () {
-                            // Never block adding the other assignees.
-                        })
-                        .then(function () {
-                            return original_primary.apply(ctx, args);
-                        });
+                    return remove_self_assignment(me).then(function () {
+                        return original_primary.apply(ctx, args);
+                    });
                 }
             );
         } catch (e) {
@@ -466,16 +486,199 @@ function patch_assign_to_dialog_uncheck_removes_self() {
         }
     };
 
+    proto.assign_to_me = function () {
+        const result = original_assign_to_me.apply(this, arguments);
+
+        try {
+            if (!is_task_assign_dialog(this) || !this.dialog) {
+                return result;
+            }
+
+            sync_assign_to_required(this);
+
+            // Remove immediately when the user unchecks, but only while the
+            // dialog is actually open (avoids running during initialisation).
+            if (
+                this.dialog.display &&
+                !this.dialog.get_value("assign_to_me") &&
+                this.doctype &&
+                this.docname
+            ) {
+                remove_self_assignment(this);
+            }
+        } catch (e) {
+            console.error("Task uncheck self-remove failed", e);
+        }
+
+        return result;
+    };
+
     proto.__uncheck_removes_self_patched = true;
 }
 
+// ====================================
+// Auto-submit Add on first open after creation
+// ====================================
+// When a Task is created from the form, remember it on the form instance.
+// The first time the "Add to ToDo" dialog is opened for that Task, the
+// Add button is triggered automatically (self-assign). Later opens stay
+// manual so the user can uncheck or assign other users.
+
+function patch_assign_to_dialog_auto_submit_for_new_task() {
+    const proto =
+        frappe.ui.form.AssignToDialog &&
+        frappe.ui.form.AssignToDialog.prototype;
+
+    if (!proto || proto.__auto_submit_new_task_patched) {
+        return;
+    }
+
+    const original_make = proto.make;
+
+    proto.make = function () {
+        original_make.apply(this, arguments);
+
+        try {
+            if (!is_task_assign_dialog(this) || !this.dialog) {
+                return;
+            }
+
+            if (this.dialog.__auto_submit_new_task_bound) {
+                return;
+            }
+
+            this.dialog.__auto_submit_new_task_bound = true;
+
+            const me = this;
+
+            me.dialog.$wrapper.on("shown.bs.modal", function () {
+                try {
+                    if (!me.frm || !me.docname) {
+                        return;
+                    }
+
+                    const pending =
+                        me.frm.__auto_assign_pending === me.docname;
+
+                    if (pending) {
+                        me.frm.__auto_assign_pending = null;
+                        set_assign_dialog_values(me.dialog, true);
+                    } else {
+                        set_assign_dialog_values(
+                            me.dialog,
+                            is_current_user_assigned(me.frm)
+                        );
+                    }
+
+                    sync_assign_to_required(me);
+
+                    if (!pending) {
+                        return;
+                    }
+
+                    if (!me.dialog.get_value("assign_to_me")) {
+                        return;
+                    }
+
+                    const assignees = me.dialog.get_value("assign_to") || [];
+                    if (
+                        assignees.length !== 1 ||
+                        assignees[0] !== frappe.session.user
+                    ) {
+                        return;
+                    }
+
+                    frappe.db
+                        .get_list("ToDo", {
+                            filters: {
+                                reference_type: "Task",
+                                reference_name: me.docname,
+                                allocated_to: frappe.session.user,
+                                status: ["not in", ["Cancelled", "Closed"]]
+                            },
+                            fields: ["name"],
+                            limit: 1
+                        })
+                        .then(function (rows) {
+                            if (!me.dialog || !me.dialog.display) {
+                                return;
+                            }
+
+                            if (!me.dialog.get_value("assign_to_me")) {
+                                return;
+                            }
+
+                            const current =
+                                me.dialog.get_value("assign_to") || [];
+                            if (
+                                current.length !== 1 ||
+                                current[0] !== frappe.session.user
+                            ) {
+                                return;
+                            }
+
+                            if (rows && rows.length) {
+                                // Already auto-assigned on insert; just close
+                                // and refresh the sidebar instead of adding a
+                                // duplicate ToDo.
+                                me.dialog.hide();
+                                refresh_assignments_sidebar(me);
+                            } else {
+                                me.dialog.get_primary_btn().trigger("click");
+                            }
+                        });
+                } catch (e) {
+                    console.error("Task auto-submit Add failed", e);
+                }
+            });
+        } catch (e) {
+            console.error("Task auto-submit patch failed", e);
+        }
+    };
+
+    proto.__auto_submit_new_task_patched = true;
+}
+
+function refresh_assignments_sidebar(dialog) {
+    if (!dialog.doctype || !dialog.docname || !dialog.frm || !dialog.frm.assign_to) {
+        return;
+    }
+
+    frappe
+        .xcall("frappe.desk.form.assign_to.get", {
+            doctype: dialog.doctype,
+            name: dialog.docname
+        })
+        .then(function (assignments) {
+            if (dialog.frm && dialog.frm.assign_to) {
+                dialog.frm.assign_to.render(assignments);
+            }
+        })
+        .catch(function () {
+            // Sidebar refresh is best-effort.
+        });
+}
+
+frappe.ui.form.on("Task", {
+    before_save: function (frm) {
+        frm.__was_new_for_auto_assign = frm.is_new();
+    },
+
+    after_save: function (frm) {
+        if (frm.__was_new_for_auto_assign) {
+            frm.__was_new_for_auto_assign = false;
+            frm.__auto_assign_pending = frm.doc.name;
+        }
+    }
+});
+
 // Patch as soon as this doctype script loads; onload is a safe fallback.
-patch_assign_to_dialog_defaults_for_task();
 patch_assign_to_dialog_uncheck_removes_self();
+patch_assign_to_dialog_auto_submit_for_new_task();
 
 frappe.ui.form.on("Task", {
     onload: function () {
-        patch_assign_to_dialog_defaults_for_task();
         patch_assign_to_dialog_uncheck_removes_self();
+        patch_assign_to_dialog_auto_submit_for_new_task();
     }
 });
