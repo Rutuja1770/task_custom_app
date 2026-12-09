@@ -517,20 +517,19 @@ function patch_assign_to_dialog_uncheck_removes_self() {
 }
 
 // ====================================
-// Reflect existing assignment in the dialog
+// Auto-submit Add on first open after creation
 // ====================================
-// A new Task is already assigned to its creator on the server
-// (task_assignment.assign_document_to_creator), so the "Assign to me"
-// checkbox simply mirrors whether the current user is actually assigned.
-// Opening the dialog never auto-submits; the user always decides when to
-// click Add, and may uncheck or pick other users.
+// When a Task is created from the form, remember it on the form instance.
+// The first time the "Add to ToDo" dialog is opened for that Task, the
+// Add button is triggered automatically (self-assign). Later opens stay
+// manual so the user can uncheck or assign other users.
 
-function patch_assign_to_dialog_reflect_assignment() {
+function patch_assign_to_dialog_auto_submit_for_new_task() {
     const proto =
         frappe.ui.form.AssignToDialog &&
         frappe.ui.form.AssignToDialog.prototype;
 
-    if (!proto || proto.__reflect_assignment_patched) {
+    if (!proto || proto.__auto_submit_new_task_patched) {
         return;
     }
 
@@ -544,44 +543,142 @@ function patch_assign_to_dialog_reflect_assignment() {
                 return;
             }
 
-            if (this.dialog.__reflect_assignment_bound) {
+            if (this.dialog.__auto_submit_new_task_bound) {
                 return;
             }
 
-            this.dialog.__reflect_assignment_bound = true;
+            this.dialog.__auto_submit_new_task_bound = true;
 
             const me = this;
 
             me.dialog.$wrapper.on("shown.bs.modal", function () {
                 try {
-                    if (!me.frm) {
+                    if (!me.frm || !me.docname) {
                         return;
                     }
 
-                    set_assign_dialog_values(
-                        me.dialog,
-                        is_current_user_assigned(me.frm)
-                    );
+                    const pending =
+                        me.frm.__auto_assign_pending === me.docname;
+
+                    if (pending) {
+                        me.frm.__auto_assign_pending = null;
+                        set_assign_dialog_values(me.dialog, true);
+                    } else {
+                        set_assign_dialog_values(
+                            me.dialog,
+                            is_current_user_assigned(me.frm)
+                        );
+                    }
+
                     sync_assign_to_required(me);
+
+                    if (!pending) {
+                        return;
+                    }
+
+                    if (!me.dialog.get_value("assign_to_me")) {
+                        return;
+                    }
+
+                    const assignees = me.dialog.get_value("assign_to") || [];
+                    if (
+                        assignees.length !== 1 ||
+                        assignees[0] !== frappe.session.user
+                    ) {
+                        return;
+                    }
+
+                    frappe.db
+                        .get_list("ToDo", {
+                            filters: {
+                                reference_type: "Task",
+                                reference_name: me.docname,
+                                allocated_to: frappe.session.user,
+                                status: ["not in", ["Cancelled", "Closed"]]
+                            },
+                            fields: ["name"],
+                            limit: 1
+                        })
+                        .then(function (rows) {
+                            if (!me.dialog || !me.dialog.display) {
+                                return;
+                            }
+
+                            if (!me.dialog.get_value("assign_to_me")) {
+                                return;
+                            }
+
+                            const current =
+                                me.dialog.get_value("assign_to") || [];
+                            if (
+                                current.length !== 1 ||
+                                current[0] !== frappe.session.user
+                            ) {
+                                return;
+                            }
+
+                            if (rows && rows.length) {
+                                // Already auto-assigned on insert; just close
+                                // and refresh the sidebar instead of adding a
+                                // duplicate ToDo.
+                                me.dialog.hide();
+                                refresh_assignments_sidebar(me);
+                            } else {
+                                me.dialog.get_primary_btn().trigger("click");
+                            }
+                        });
                 } catch (e) {
-                    console.error("Task assign-to-me sync failed", e);
+                    console.error("Task auto-submit Add failed", e);
                 }
             });
         } catch (e) {
-            console.error("Task assign-to-me patch failed", e);
+            console.error("Task auto-submit patch failed", e);
         }
     };
 
-    proto.__reflect_assignment_patched = true;
+    proto.__auto_submit_new_task_patched = true;
 }
+
+function refresh_assignments_sidebar(dialog) {
+    if (!dialog.doctype || !dialog.docname || !dialog.frm || !dialog.frm.assign_to) {
+        return;
+    }
+
+    frappe
+        .xcall("frappe.desk.form.assign_to.get", {
+            doctype: dialog.doctype,
+            name: dialog.docname
+        })
+        .then(function (assignments) {
+            if (dialog.frm && dialog.frm.assign_to) {
+                dialog.frm.assign_to.render(assignments);
+            }
+        })
+        .catch(function () {
+            // Sidebar refresh is best-effort.
+        });
+}
+
+frappe.ui.form.on("Task", {
+    before_save: function (frm) {
+        frm.__was_new_for_auto_assign = frm.is_new();
+    },
+
+    after_save: function (frm) {
+        if (frm.__was_new_for_auto_assign) {
+            frm.__was_new_for_auto_assign = false;
+            frm.__auto_assign_pending = frm.doc.name;
+        }
+    }
+});
 
 // Patch as soon as this doctype script loads; onload is a safe fallback.
 patch_assign_to_dialog_uncheck_removes_self();
-patch_assign_to_dialog_reflect_assignment();
+patch_assign_to_dialog_auto_submit_for_new_task();
 
 frappe.ui.form.on("Task", {
     onload: function () {
         patch_assign_to_dialog_uncheck_removes_self();
-        patch_assign_to_dialog_reflect_assignment();
+        patch_assign_to_dialog_auto_submit_for_new_task();
     }
 });
