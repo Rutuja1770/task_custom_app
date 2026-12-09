@@ -8,6 +8,8 @@ def execute():
         "fieldtype": "Text Editor",
         "label": "Work Description",
         "insert_after": "description",
+        "read_only": 1,
+        "no_copy": 1,
     }
 
     existing = frappe.db.get_value(

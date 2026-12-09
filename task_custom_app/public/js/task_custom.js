@@ -349,3 +349,133 @@ frappe.ui.form.on("Task", {
         patch_assign_render_for_timeline_check();
     }
 });
+
+
+// ====================================
+// Default "Assign to me" on Task ToDo
+// ====================================
+// When the "Add to ToDo" dialog is opened on a Task, pre-tick the
+// "Assign to me" checkbox and pre-fill the current user. If the user
+// unchecks it and clicks Add, the current user's assignment is removed
+// so the Task is no longer assigned to them (only the selected users
+// remain). Implemented by extending the dialog methods only (no core
+// file is overridden).
+
+function is_task_assign_dialog(dialog) {
+    return (
+        dialog.doctype === "Task" ||
+        (dialog.frm && dialog.frm.doctype === "Task")
+    );
+}
+
+function patch_assign_to_dialog_defaults_for_task() {
+    const proto =
+        frappe.ui.form.AssignToDialog &&
+        frappe.ui.form.AssignToDialog.prototype;
+
+    if (!proto || proto.__assign_me_default_patched) {
+        return;
+    }
+
+    const original_get_fields = proto.get_fields;
+
+    proto.get_fields = function () {
+        const fields = original_get_fields.apply(this, arguments);
+
+        try {
+            if (is_task_assign_dialog(this) && Array.isArray(fields)) {
+                fields.forEach(function (field) {
+                    if (field.fieldname === "assign_to_me") {
+                        field.default = 1;
+                    }
+                    if (field.fieldname === "assign_to") {
+                        field.default = [frappe.session.user];
+                    }
+                });
+            }
+        } catch (e) {
+            console.error("Task assign-to-me default failed", e);
+        }
+
+        return fields;
+    };
+
+    proto.__assign_me_default_patched = true;
+}
+
+function patch_assign_to_dialog_uncheck_removes_self() {
+    const proto =
+        frappe.ui.form.AssignToDialog &&
+        frappe.ui.form.AssignToDialog.prototype;
+
+    if (!proto || proto.__uncheck_removes_self_patched) {
+        return;
+    }
+
+    const original_make = proto.make;
+
+    proto.make = function () {
+        original_make.apply(this, arguments);
+
+        try {
+            if (!is_task_assign_dialog(this) || !this.dialog) {
+                return;
+            }
+
+            if (this.dialog.__uncheck_remove_bound) {
+                return;
+            }
+
+            this.dialog.__uncheck_remove_bound = true;
+
+            const me = this;
+            const original_primary = this.dialog.primary_action;
+
+            if (typeof original_primary !== "function") {
+                return;
+            }
+
+            this.dialog.set_primary_action(
+                this.dialog.primary_action_label || __("Add"),
+                function () {
+                    const ctx = this;
+                    const args = arguments;
+
+                    if (me.dialog.get_value("assign_to_me")) {
+                        return original_primary.apply(ctx, args);
+                    }
+
+                    // The checkbox is unchecked: drop the current user's
+                    // assignment (if any), then add the selected users.
+                    return frappe
+                        .xcall("frappe.desk.form.assign_to.remove", {
+                            doctype: me.doctype,
+                            name: me.docname,
+                            assign_to: frappe.session.user
+                        })
+                        .catch(function () {
+                            // Never block adding the other assignees.
+                        })
+                        .then(function () {
+                            return original_primary.apply(ctx, args);
+                        });
+                }
+            );
+        } catch (e) {
+            console.error("Task uncheck self-remove patch failed", e);
+        }
+    };
+
+    proto.__uncheck_removes_self_patched = true;
+}
+
+// Patch as soon as this doctype script loads; onload is a safe fallback.
+patch_assign_to_dialog_defaults_for_task();
+patch_assign_to_dialog_uncheck_removes_self();
+
+frappe.ui.form.on("Task", {
+    onload: function () {
+        patch_assign_to_dialog_defaults_for_task();
+        patch_assign_to_dialog_uncheck_removes_self();
+    }
+});

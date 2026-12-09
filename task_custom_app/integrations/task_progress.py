@@ -85,7 +85,11 @@ def _computed_hours(row):
     return hours
 
 
-def _build_row(task_doc, project_name, row, progress_status=None):
+def _build_row(
+    task_doc, project_name, row, progress_status=None, work_description=None
+):
+    description = row.get("description") or ""
+
     return {
         "doctype": "Timesheet Detail",
         "activity_type": row.get("activity_type"),
@@ -93,8 +97,8 @@ def _build_row(task_doc, project_name, row, progress_status=None):
         "to_time": row.get("to_time"),
         "hours": _computed_hours(row),
         "completed": 1 if _as_bool(row.get("completed")) else 0,
-        "description": row.get("description") or "",
-        "custom_work_description": row.get("description") or "",
+        "description": description,
+        "custom_work_description": description or (work_description or ""),
         "custom_progress_status": progress_status or "",
         "project": task_doc.project,
         "task": task_doc.name,
@@ -192,6 +196,15 @@ def get_progress_context(task):
             for row in rows
         ]
 
+    work_description = task_doc.get("custom_work_description") or ""
+    if not work_description:
+        # Fall back to the work description stored on the Timesheet rows so the
+        # dialog and the Task form stay in sync for older entries.
+        work_description = next(
+            (row["description"] for row in time_logs if row.get("description")),
+            "",
+        )
+
     return {
         "task": {
             "name": task_doc.name,
@@ -200,6 +213,7 @@ def get_progress_context(task):
             "project_name": project_name,
         },
         "progress_status": task_doc.get("custom_task_status"),
+        "work_description": work_description,
         "employee": employee,
         "timesheet": timesheet_name,
         "time_logs": time_logs,
@@ -239,7 +253,13 @@ def create_master(doctype, value):
 
 
 @frappe.whitelist()
-def save_progress_update(task, progress_status=None, time_logs=None, note=None):
+def save_progress_update(
+    task,
+    progress_status=None,
+    time_logs=None,
+    note=None,
+    work_description=None,
+):
     """Save a progress update and create/append the matching Timesheet."""
     task_doc = frappe.get_doc("Task", task)
     frappe.has_permission("Task", ptype="write", doc=task_doc, throw=True)
@@ -277,6 +297,14 @@ def save_progress_update(task, progress_status=None, time_logs=None, note=None):
             frappe.db.set_value(
                 "Task", task_doc.name, "custom_task_status", progress_status
             )
+
+    # Keep the Task Work Description (read-only on the form) in sync with the
+    # Work Description captured in the "+ Add Progress Update" dialog.
+    if work_description is not None:
+        task_doc.custom_work_description = work_description
+        frappe.db.set_value(
+            "Task", task_doc.name, "custom_work_description", work_description
+        )
 
     employee = _get_employee()
     project_name = _get_project_name(task_doc.project)
@@ -349,7 +377,13 @@ def save_progress_update(task, progress_status=None, time_logs=None, note=None):
         if not child:
             timesheet.append(
                 "time_logs",
-                _build_row(task_doc, project_name, row, progress_status),
+                _build_row(
+                    task_doc,
+                    project_name,
+                    row,
+                    progress_status,
+                    work_description,
+                ),
             )
             continue
 
@@ -362,8 +396,13 @@ def save_progress_update(task, progress_status=None, time_logs=None, note=None):
         child.project_name = project_name
 
         if "description" in row:
-            child.description = row.get("description") or ""
-            child.custom_work_description = row.get("description") or ""
+            description = row.get("description") or ""
+            child.description = description
+
+            if description:
+                child.custom_work_description = description
+            elif work_description:
+                child.custom_work_description = work_description
 
         kept.add(child.name)
 

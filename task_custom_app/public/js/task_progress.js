@@ -198,12 +198,13 @@ function render_progress_form($wrap, ctx) {
                 <div class="tpu-grid-wrap">
                     <table class="tpu-grid">
                         <colgroup>
+                            <col style="width: 5%">
                             <col style="width: 6%">
+                            <col style="width: 19%">
+                            <col style="width: 18%">
+                            <col style="width: 18%">
                             <col style="width: 8%">
-                            <col style="width: 24%">
-                            <col style="width: 24%">
-                            <col style="width: 24%">
-                            <col style="width: 14%">
+                            <col style="width: 26%">
                         </colgroup>
                         <thead>
                             <tr>
@@ -216,6 +217,7 @@ function render_progress_form($wrap, ctx) {
                                 <th>${__("From Time")}</th>
                                 <th>${__("To Time")}</th>
                                 <th class="tpu-num">${__("Hrs")}</th>
+                                <th>${__("Description")}</th>
                             </tr>
                         </thead>
                         <tbody class="tpu-grid-body">${rows_html}</tbody>
@@ -228,8 +230,15 @@ function render_progress_form($wrap, ctx) {
                     + ${__("Add Row")}
                 </button>
             </div>
+
+            <div class="tpu-field tpu-work-desc-field">
+                <label>${__("Work Description")}</label>
+                <div class="tpu-work-description"></div>
+            </div>
         </div>
     `);
+
+    setup_work_description_editor($wrap, ctx.work_description);
 
     $wrap.find(".tpu-grid-row").each(function (index) {
         const $row = $(this);
@@ -283,6 +292,12 @@ function grid_row_html(row, activity_types) {
         <td class="tpu-num">
             <span class="tpu-row-hours">${tpu_hours(row.hours)}</span>
         </td>
+        <td>
+            <textarea class="form-control tpu-row-description" rows="1"
+                placeholder="${__("Description")}">${esc(
+                    row.description || ""
+                )}</textarea>
+        </td>
     </tr>`;
 }
 
@@ -322,6 +337,32 @@ function initialize_datetime_controls($row, values) {
 function get_progress_datetime($row, side) {
     const control = $row.data(`${side}_datetime_control`);
     return control ? control.get_value() : "";
+}
+
+function setup_work_description_editor($wrap, value) {
+    const $parent = $wrap.find(".tpu-work-description");
+    if (!$parent.length) {
+        return;
+    }
+
+    const editor = frappe.ui.form.make_control({
+        df: {
+            fieldtype: "Text Editor",
+            fieldname: "tpu_work_description",
+            label: "",
+        },
+        parent: $parent.get(0),
+        render_input: true,
+    });
+
+    editor.refresh();
+    editor.set_value(value || "");
+    $wrap.data("work_description_editor", editor);
+}
+
+function read_work_description($wrap) {
+    const editor = $wrap.data("work_description_editor");
+    return editor ? editor.get_value() || "" : "";
 }
 
 function refresh_grid_state($wrap) {
@@ -494,6 +535,7 @@ function collect_progress_form($wrap) {
         const activity_type = $row.find(".tpu-row-activity").val();
         const from = get_progress_datetime($row, "from");
         const to = get_progress_datetime($row, "to");
+        const description = $row.find(".tpu-row-description").val() || "";
 
         if (!activity_type && !from && !to) {
             return;
@@ -505,11 +547,13 @@ function collect_progress_form($wrap) {
             from_time: to_db_datetime(from),
             to_time: to_db_datetime(to),
             hours: row_hours(from, to),
+            description: description,
         });
     });
 
     return {
         progress_status: $wrap.find(".tpu-status").val(),
+        work_description: read_work_description($wrap),
         time_logs: rows,
     };
 }
@@ -585,6 +629,7 @@ function save_progress_update(frm, dialog) {
         args: {
             task: frm.doc.name,
             progress_status: values.progress_status,
+            work_description: values.work_description,
             time_logs: JSON.stringify(values.time_logs),
         },
         freeze: true,
@@ -674,12 +719,12 @@ function ensure_progress_styles() {
             background: #f2f4f7; border-radius: 20px; padding: 1px 9px;
         }
         .tpu-grid-wrap {
-            max-width: 850px; border: 1px solid #eaecf0;
+            max-width: 100%; border: 1px solid #eaecf0;
             border-radius: 8px; overflow: auto;
             max-height: 280px; background: #fff;
         }
         .tpu-grid {
-            width: 100%; min-width: 700px; table-layout: fixed;
+            width: 100%; min-width: 900px; table-layout: fixed;
             border-collapse: collapse; font-size: 11px;
         }
         .tpu-grid thead th {
@@ -718,6 +763,13 @@ function ensure_progress_styles() {
             border-color: #d0d5dd; border-radius: 4px;
             background: #fff; box-shadow: none;
         }
+        .tpu-grid textarea.tpu-row-description {
+            height: auto; min-height: 28px; max-height: 80px;
+            resize: vertical; line-height: 1.4; padding: 3px 6px;
+        }
+        .tpu-work-desc-field { margin-top: 12px; }
+        .tpu-work-description .ql-container { min-height: 140px; }
+        .tpu-work-description .ql-editor { min-height: 120px; }
         .tpu-grid input.form-control {
             overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
         }
