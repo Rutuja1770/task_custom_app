@@ -55,8 +55,15 @@ doc_events = {
         ],
     },
     "ToDo": {
-        "after_insert": (
-            "task_custom_app.integrations.task_notification.on_todo_created"
+        "after_insert": [
+            "task_custom_app.integrations.task_notification.on_todo_created",
+            "task_custom_app.integrations.project_user_permission.on_todo_created",
+        ],
+        "on_update": (
+            "task_custom_app.integrations.project_user_permission.on_todo_updated"
+        ),
+        "on_trash": (
+            "task_custom_app.integrations.project_user_permission.on_todo_removed"
         ),
     },
 }
