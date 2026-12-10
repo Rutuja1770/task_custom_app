@@ -72,7 +72,7 @@ def get_activity_log(task):
                 "user": worker["label"],
                 "user_id": worker["value"],
                 "employee": row.employee,
-                "date": str(row.row_creation),
+                "date": str(row.from_time or row.to_time or row.row_creation),
                 "from_time": str(row.from_time) if row.from_time else None,
                 "to_time": str(row.to_time) if row.to_time else None,
                 "hours": hours,

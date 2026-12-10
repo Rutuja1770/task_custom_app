@@ -2,6 +2,13 @@
 
 Task realted Customization
 
+### Documentation
+
+See [`DOCUMENTATION.md`](DOCUMENTATION.md) for the complete reference (features,
+data model, screens, workflows, roles, APIs, hooks, patches, deployment and
+testing). Topic-specific guides: `TASK_MANAGEMENT.md`,
+`DASHBOARD_ROLES_AND_VISIBILITY.md`, `LIST_VIEW_ROLES_AND_VISIBILITY.md`.
+
 ### Installation
 
 You can install this app using the [bench](https://github.com/frappe/bench) CLI:

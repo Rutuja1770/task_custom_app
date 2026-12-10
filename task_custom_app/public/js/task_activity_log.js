@@ -200,8 +200,8 @@ function show_entry_dialog(entry) {
 
     const fields = [
         [__("Person"), esc(entry.user || "-")],
-        [__("Date"), esc(format_date(entry.date))],
-        [__("Time"), esc(time_range(entry) || "-")],
+        [__("Date"), esc(date_range(entry))],
+        [__("Time"), esc(time_only(entry) || "-")],
         [__("Hours"), `${fmt_hours(entry.hours)} ${__("hrs")}`],
         [__("Activity Type"), esc(entry.activity_type || "-")],
         [__("Status"), esc(entry.status || "-")],
@@ -266,21 +266,41 @@ function time_range(entry) {
     if (!entry.from_time) {
         return "";
     }
+    const fromDate = format_date(entry.from_time);
+    const from = moment(entry.from_time).format("hh:mm A");
+    if (!entry.to_time) {
+        return `${fromDate} · ${from}`;
+    }
+    const toDate = format_date(entry.to_time);
+    const to = moment(entry.to_time).format("hh:mm A");
+    return fromDate === toDate
+        ? `${fromDate} · ${from} – ${to}`
+        : `${fromDate} · ${from} – ${toDate} · ${to}`;
+}
+
+function date_range(entry) {
+    const from = format_date(entry.from_time || entry.date);
+    if (!entry.to_time) {
+        return from;
+    }
+    const to = format_date(entry.to_time);
+    return from === to ? from : `${from} – ${to}`;
+}
+
+function time_only(entry) {
+    if (!entry.from_time) {
+        return "";
+    }
     const from = moment(entry.from_time).format("hh:mm A");
     const to = entry.to_time ? moment(entry.to_time).format("hh:mm A") : "";
     return to ? `${from} – ${to}` : from;
 }
 
 function format_when(entry) {
-    const date = format_date(entry.date);
     if (entry.from_time) {
-        const from = moment(entry.from_time).format("hh:mm A");
-        const to = entry.to_time
-            ? moment(entry.to_time).format("hh:mm A")
-            : "";
-        return to ? `${date} · ${from}–${to}` : `${date} · ${from}`;
+        return time_range(entry);
     }
-    return date;
+    return format_date(entry.date);
 }
 
 function format_date(value) {
