@@ -1,6 +1,6 @@
 
 import json
-
+from html import escape
 import frappe
 from frappe.utils import cint, today
 
@@ -74,6 +74,8 @@ def process_task_notification(task_name, include_assignees=True):
         if project.status != "Open":
             return
 
+        _send_outlook_email(task, project)
+
         recipients = set()
 
         if include_assignees:
@@ -97,7 +99,7 @@ def process_task_notification(task_name, include_assignees=True):
             return
 
         subject = f"New Task Created: {task.name}"
-        message = build_message(task, project)
+        message = build_email_message(task, project)
 
         for user in recipients:
             try:
@@ -204,6 +206,133 @@ def add_enabled_user(recipients, user):
         recipients.add(user)
 
 
+def _send_outlook_email(task, project):
+    """Email the Project Lead and the reporting managers of assignees.
+
+    This runs in addition to the in-system Notification Log. Recipients
+    are the Project's custom_project_lead and, for every assigned user,
+    the Employee.reports_to reporting manager.
+    """
+    recipients = {}
+
+    _add_email_recipient(recipients, project.get("custom_project_lead"))
+
+    for user in get_assigned_users(task):
+        _add_reporting_manager_email(recipients, user)
+
+    if not recipients:
+        return
+
+    already_emailed = _already_emailed_addresses(
+        task.name, set(recipients.values())
+    )
+
+    email_addresses = {
+        email
+        for email in recipients.values()
+        if email not in already_emailed
+    }
+
+    if not email_addresses:
+        return
+
+    subject = f"New Task Created: {task.name}"
+    message = build_email_message(task, project)
+
+    for email in email_addresses:
+        try:
+            frappe.sendmail(
+                recipients=[email],
+                subject=subject,
+                message=message,
+                reference_doctype="Task",
+                reference_name=task.name,
+                now=False,
+            )
+
+        except Exception:
+            frappe.log_error(
+                title=f"Task email notification failed: {task.name}",
+                message=frappe.get_traceback(),
+            )
+
+
+def _add_email_recipient(recipients, user):
+    """Add an enabled user's email address to the recipient map."""
+    if not user or not isinstance(user, str):
+        return
+
+    email = frappe.db.get_value(
+        "User",
+        {"name": user, "enabled": 1},
+        "email",
+    )
+
+    if not email:
+        return
+
+    recipients[user] = email.strip().lower()
+
+
+def _add_reporting_manager_email(recipients, user):
+    """Add the reporting manager (Employee.reports_to) of a user."""
+    employee_name = frappe.db.get_value(
+        "Employee",
+        {"user_id": user, "status": "Active"},
+        "name",
+    )
+
+    if not employee_name:
+        return
+
+    reports_to = frappe.db.get_value(
+        "Employee",
+        employee_name,
+        "reports_to",
+    )
+
+    if not reports_to:
+        return
+
+    manager_user = frappe.db.get_value(
+        "Employee",
+        reports_to,
+        "user_id",
+    )
+
+    _add_email_recipient(recipients, manager_user)
+
+
+def _already_emailed_addresses(task_name, emails):
+    """Return emails that already have a queued email for this Task."""
+    if not emails:
+        return set()
+
+    queues = frappe.get_all(
+        "Email Queue",
+        filters={
+            "reference_doctype": "Task",
+            "reference_name": task_name,
+        },
+        pluck="name",
+    )
+
+    if not queues:
+        return set()
+
+    rows = frappe.get_all(
+        "Email Queue Recipient",
+        filters={
+            "parenttype": "Email Queue",
+            "parent": ["in", queues],
+            "recipient": ["in", list(emails)],
+        },
+        pluck="recipient",
+    )
+
+    return {email.strip().lower() for email in rows if email}
+
+
 def get_project_manager_user(project):
     """Resolve a Project Manager field to an ERPNext User."""
     meta = frappe.get_meta("Project")
@@ -254,25 +383,97 @@ def _project_manager_fields(meta):
     return [f for f in fields if meta.get_field(f)]
 
 
-def build_message(task, project):
-    """Build a readable in-system notification."""
-    description = frappe.utils.strip_html(
-        task.get("description") or ""
-    )
+def build_email_message(task, project):
+    """Build a professional HTML email with a direct Task link."""
 
-    parts = [
-        f"A new Task has been created: {task.name}",
-        f"Subject: {task.subject or task.name}",
-        f"Project: {project.name}",
-        f"Project Status: {project.status}",
+    task_url = get_task_url(task)
+
+    task_name = escape(str(task.name or "-"))
+    task_subject = escape(str(task.subject or "-"))
+    project_name = escape(str(project.name or "-"))
+    project_status = escape(str(project.status or "-"))
+    task_status = escape(str(task.status or "-"))
+    priority = escape(str(task.get("priority") or "-"))
+
+    expected_end_date = task.get("exp_end_date") or "-"
+    expected_end_date = escape(str(expected_end_date))
+
+    rows = [
+        ("Task ID", task_name),
+        ("Task Name", task_subject),
+        ("Project", project_name),
+        ("Project Status", project_status),
+        ("Task Status", task_status),
+        ("Priority", priority),
+        ("Expected End Date", expected_end_date),
     ]
 
-    if task.get("exp_end_date"):
-        parts.append(
-            f"Expected End Date: {task.get('exp_end_date')}"
-        )
+    table_rows = "".join(
+        f"""
+        <tr>
+            <td style="padding:10px; border:1px solid #dddddd;
+                       background-color:#f7f9fc; font-weight:bold;">
+                {label}
+            </td>
+            <td style="padding:10px; border:1px solid #dddddd;">
+                {value}
+            </td>
+        </tr>
+        """
+        for label, value in rows
+    )
 
-    if description:
-        parts.append(f"Description: {description[:500]}")
+    safe_url = escape(task_url, quote=True)
 
-    return "\n".join(parts)
+    return f"""
+    <div style="font-family:Arial,Helvetica,sans-serif;
+                color:#333333; font-size:14px; line-height:1.6;">
+
+        <p>Dear Project Lead,</p>
+
+        <p>
+            A new task has been created in ERPNext.
+            Please find the task details below.
+        </p>
+
+        <h3 style="color:#24476b;">Task Details</h3>
+
+        <table style="border-collapse:collapse;
+                      width:100%; max-width:650px;">
+            {table_rows}
+        </table>
+
+        <p style="margin-top:25px;">
+            <a href="{safe_url}"
+               style="background-color:#2490ef;
+                      color:#ffffff;
+                      padding:11px 22px;
+                      text-decoration:none;
+                      border-radius:5px;
+                      display:inline-block;
+                      font-weight:bold;">
+                View Task in ERPNext
+            </a>
+        </p>
+
+        <p>
+            If the button does not work, use the following link:
+            <br>
+            <a href="{safe_url}">{safe_url}</a>
+        </p>
+
+        <p>Please review the task details.</p>
+
+        <p>
+            Regards,<br>
+            <strong>Task Management System</strong><br>
+            <span style="color:#777777;">
+                Powered by ERPNext
+            </span>
+        </p>
+
+    </div>
+    """
+def get_task_url(task):
+    """Generate the direct ERPNext Task form URL."""
+    return frappe.utils.get_url_to_form("Task", task.name)
