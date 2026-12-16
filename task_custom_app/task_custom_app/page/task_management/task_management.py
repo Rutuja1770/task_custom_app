@@ -461,6 +461,25 @@ def is_level_1_user():
     return is_level_1()
 
 
+@frappe.whitelist()
+def get_scoped_task_names():
+    """Return the names of every task visible to the session user.
+
+    Reuses get_dashboard_conditions so the desk Task list shows exactly
+    the same tasks as the dashboard (including completed tasks reachable
+    only through a closed ToDo) without re-implementing the scope rules
+    on the client.
+    """
+    where, params = get_dashboard_conditions()
+
+    rows = frappe.db.sql(
+        f"SELECT t.name FROM `tabTask` t WHERE {where}",
+        params,
+    )
+
+    return [row[0] for row in rows]
+
+
 # =========================================================
 # DASHBOARD KPI DATA
 # =========================================================
