@@ -263,7 +263,7 @@ frappe.pages["task-management"].on_page_load = function (wrapper) {
                                 <div class="metric-kpi-icon" aria-hidden="true">📅</div>
                                 <div class="metric-kpi-meta">
                                     <div class="metric-kpi-label" id="kpi-today-label">Today's Tasks</div>
-                                    <div class="metric-kpi-hint">Starting today</div>
+                                    <div class="metric-kpi-hint">In progress today</div>
                                 </div>
                             </div>
                             <div class="metric-kpi-value metric-today" id="today-tasks">0</div>

@@ -560,7 +560,9 @@ def get_dashboard_data(
 
     today_conditions = conditions + """
         AND t.status NOT IN ('Completed', 'Cancelled')
-        AND DATE(t.exp_start_date) = CURDATE()
+        AND (t.exp_start_date IS NOT NULL OR t.exp_end_date IS NOT NULL)
+        AND (t.exp_start_date IS NULL OR DATE(t.exp_start_date) <= CURDATE())
+        AND (t.exp_end_date IS NULL OR DATE(t.exp_end_date) >= CURDATE())
     """
 
     today_tasks = frappe.db.sql(
@@ -941,7 +943,15 @@ def get_task_list_data(
         conditions.append(
             "t.status NOT IN ('Completed', 'Cancelled')"
         )
-        conditions.append("DATE(t.exp_start_date) = CURDATE()")
+        conditions.append(
+            "(t.exp_start_date IS NOT NULL OR t.exp_end_date IS NOT NULL)"
+        )
+        conditions.append(
+            "(t.exp_start_date IS NULL OR DATE(t.exp_start_date) <= CURDATE())"
+        )
+        conditions.append(
+            "(t.exp_end_date IS NULL OR DATE(t.exp_end_date) >= CURDATE())"
+        )
 
     where = " AND ".join(
         condition for condition in conditions if condition
