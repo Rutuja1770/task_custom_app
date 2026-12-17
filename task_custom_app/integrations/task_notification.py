@@ -2,7 +2,9 @@
 import json
 from html import escape
 import frappe
-from frappe.utils import cint, today
+from frappe.utils import cint, formatdate, today
+
+ACTIVE_TODO = ["not in", ["Cancelled", "Closed"]]
 
 
 def on_task_save(doc, method=None):
@@ -74,7 +76,9 @@ def process_task_notification(task_name, include_assignees=True):
         if project.status != "Open":
             return
 
-        _send_outlook_email(task, project)
+        _send_outlook_email(
+            task, project, include_assignees=include_assignees
+        )
 
         recipients = set()
 
@@ -206,7 +210,7 @@ def add_enabled_user(recipients, user):
         recipients.add(user)
 
 
-def _send_outlook_email(task, project):
+def _send_outlook_email(task, project, include_assignees=False):
     """Email the Project Lead and the reporting managers of assignees.
 
     This runs in addition to the in-system Notification Log. Recipients
@@ -214,17 +218,21 @@ def _send_outlook_email(task, project):
     the Employee.reports_to reporting manager.
     """
     recipients = {}
+    lead_user = project.get("custom_project_lead")
+    assigned_users = get_assigned_users(task)
 
-    _add_email_recipient(recipients, project.get("custom_project_lead"))
+    _add_email_recipient(recipients, lead_user)
 
-    for user in get_assigned_users(task):
+    for user in assigned_users:
         _add_reporting_manager_email(recipients, user)
 
     if not recipients:
         return
 
     already_emailed = _already_emailed_addresses(
-        task.name, set(recipients.values())
+        task.name,
+        set(recipients.values()),
+        since=task.get("creation"),
     )
 
     email_addresses = {
@@ -233,14 +241,64 @@ def _send_outlook_email(task, project):
         if email not in already_emailed
     }
 
+    if include_assignees and lead_user in recipients:
+        lead_email = recipients[lead_user]
+
+        if lead_email not in email_addresses:
+            latest_assignment = _get_latest_assignment_time(task.name)
+
+            if latest_assignment and not _already_emailed_addresses(
+                task.name,
+                {lead_email},
+                since=latest_assignment,
+            ):
+                email_addresses.add(lead_email)
+
     if not email_addresses:
         return
 
+    recipient_contexts = _get_recipient_contexts(
+        recipients, lead_user, assigned_users
+    )
+
     subject = f"New Task Created: {task.name}"
-    message = build_email_message(task, project)
+    assigned_by_name = _get_full_name(task.get("owner"))
 
     for email in email_addresses:
         try:
+            context = recipient_contexts.get(email, {})
+            is_project_lead = bool(context.get("project_lead"))
+
+            if is_project_lead:
+                employee_users = set(assigned_users)
+            else:
+                employee_users = set(context.get("employees") or ())
+
+            existing_tasks = _get_existing_tasks(
+                employee_users,
+                task,
+                same_project=is_project_lead,
+            )
+
+            employee_name, employee_email = _get_employee_details(
+                employee_users,
+                fallback_user=task.get("owner"),
+            )
+
+            message = build_email_message(
+                task,
+                project,
+                existing_tasks=existing_tasks,
+                recipient_role=(
+                    "project_lead"
+                    if is_project_lead
+                    else "reporting_manager"
+                ),
+                assigned_by=assigned_by_name,
+                employee_name=employee_name,
+                employee_email=employee_email,
+            )
+
             frappe.sendmail(
                 recipients=[email],
                 subject=subject,
@@ -255,6 +313,273 @@ def _send_outlook_email(task, project):
                 title=f"Task email notification failed: {task.name}",
                 message=frappe.get_traceback(),
             )
+
+
+def _get_recipient_contexts(recipients, lead_user, assigned_users):
+    """Map each recipient email to their role and related employees."""
+    contexts = {}
+
+    if lead_user and lead_user in recipients:
+        email = recipients[lead_user]
+        contexts.setdefault(
+            email, {"project_lead": False, "employees": set()}
+        )["project_lead"] = True
+
+    for user in assigned_users:
+        manager_user = _get_reporting_manager_user(user)
+
+        if not manager_user or manager_user not in recipients:
+            continue
+
+        email = recipients[manager_user]
+        context = contexts.setdefault(
+            email, {"project_lead": False, "employees": set()}
+        )
+        context["employees"].add(user)
+
+    return contexts
+
+
+def _get_reporting_manager_user(user):
+    """Resolve the reporting manager's User for an assigned user."""
+    employee_name = frappe.db.get_value(
+        "Employee",
+        {"user_id": user, "status": "Active"},
+        "name",
+    )
+
+    if not employee_name:
+        return None
+
+    reports_to = frappe.db.get_value(
+        "Employee",
+        employee_name,
+        "reports_to",
+    )
+
+    if not reports_to:
+        return None
+
+    return frappe.db.get_value(
+        "Employee",
+        reports_to,
+        "user_id",
+    )
+
+
+def _get_full_name(user):
+    if not user:
+        return ""
+
+    return frappe.db.get_value("User", user, "full_name") or user
+
+
+def _get_employee_details(users, fallback_user=None):
+    """Return formatted employee name(s) and email(s) for email content."""
+    users = sorted({user for user in (users or ()) if user})
+
+    if not users and fallback_user:
+        users = [fallback_user]
+
+    names = []
+    emails = []
+
+    for user in users:
+        employee_name = frappe.db.get_value(
+            "Employee",
+            {"user_id": user},
+            "employee_name",
+        )
+        user_row = (
+            frappe.db.get_value(
+                "User",
+                user,
+                ["full_name", "email"],
+                as_dict=True,
+            )
+            or {}
+        )
+
+        names.append(employee_name or user_row.get("full_name") or user)
+        emails.append(user_row.get("email") or user)
+
+    return ", ".join(names), ", ".join(emails)
+
+
+def _get_project_names(projects):
+    """Return a mapping of Project ID to Project Name."""
+    projects = {project for project in projects if project}
+
+    if not projects:
+        return {}
+
+    rows = frappe.get_all(
+        "Project",
+        filters={"name": ["in", list(projects)]},
+        fields=["name", "project_name"],
+        limit_page_length=0,
+    )
+
+    return {
+        row.get("name"): row.get("project_name") or row.get("name")
+        for row in rows
+        if row.get("name")
+    }
+
+
+def _get_existing_tasks(users, new_task, same_project=False):
+    """Return the employee's other active, incomplete Tasks."""
+    users = {user for user in users if user}
+
+    if not users:
+        return []
+
+    todo_rows = frappe.get_all(
+        "ToDo",
+        filters={
+            "allocated_to": ["in", list(users)],
+            "reference_type": "Task",
+            "status": ACTIVE_TODO,
+            "reference_name": ["!=", new_task.name],
+        },
+        fields=["reference_name", "allocated_to", "assigned_by"],
+        limit_page_length=0,
+    )
+
+    assigned_by_map = {}
+    task_users = {}
+
+    for todo in todo_rows:
+        task_name = todo.get("reference_name")
+
+        if not task_name:
+            continue
+
+        assigned_by_map.setdefault(task_name, todo.get("assigned_by"))
+        task_users.setdefault(task_name, set()).add(todo.get("allocated_to"))
+
+    if not assigned_by_map:
+        return []
+
+    filters = [
+        ["name", "in", list(assigned_by_map)],
+        ["project", "is", "set"],
+        ["status", "!=", "Completed"],
+    ]
+
+    if same_project:
+        filters.append(["project", "=", new_task.project])
+
+    tasks = frappe.get_all(
+        "Task",
+        filters=filters,
+        fields=[
+            "name",
+            "project",
+            "status",
+            "subject",
+            "exp_start_date",
+            "exp_end_date",
+            "act_start_date",
+            "act_end_date",
+            "owner",
+        ],
+        order_by="modified desc",
+        limit_page_length=0,
+    )
+
+    _enrich_task_rows(tasks, assigned_by_map, task_users)
+
+    return tasks
+
+
+def _enrich_task_rows(tasks, assigned_by_map, task_users):
+    """Add project names, assignee and timesheet actual dates."""
+    if not tasks:
+        return
+
+    project_names = _get_project_names(
+        {row.get("project") for row in tasks if row.get("project")}
+    )
+
+    all_users = set()
+    for users in task_users.values():
+        all_users.update(users)
+
+    timesheet_dates = _get_timesheet_dates(
+        {row.get("name") for row in tasks if row.get("name")},
+        all_users,
+    )
+
+    for row in tasks:
+        task_name = row.get("name")
+        project = row.get("project")
+        dates = timesheet_dates.get(task_name, {})
+
+        row["project_name"] = project_names.get(project) or project or "-"
+        row["assign_by"] = _get_full_name(
+            assigned_by_map.get(task_name) or row.get("owner")
+        )
+        row["actual_start_date"] = (
+            dates.get("actual_start_date") or row.get("act_start_date")
+        )
+        row["actual_end_date"] = (
+            row.get("act_end_date") or dates.get("actual_end_date")
+        )
+
+
+def _get_timesheet_dates(task_names, users):
+    """Return actual start/end times logged by users in Timesheets."""
+    if not task_names or not users:
+        return {}
+
+    rows = frappe.db.sql(
+        """
+        SELECT
+            tsd.task,
+            MIN(COALESCE(tsd.from_time, tsd.creation)) AS actual_start_date,
+            MAX(
+                COALESCE(tsd.to_time, tsd.from_time, tsd.creation)
+            ) AS actual_end_date
+        FROM `tabTimesheet Detail` tsd
+        INNER JOIN `tabTimesheet` ts ON ts.name = tsd.parent
+        WHERE tsd.task IN %(tasks)s
+          AND tsd.parenttype = 'Timesheet'
+          AND ts.docstatus < 2
+          AND (
+              ts.user IN %(users)s
+              OR ts.owner IN %(users)s
+              OR ts.employee IN (
+                  SELECT name
+                  FROM `tabEmployee`
+                  WHERE user_id IN %(users)s
+              )
+          )
+        GROUP BY tsd.task
+        """,
+        {"tasks": tuple(task_names), "users": tuple(users)},
+        as_dict=True,
+    )
+
+    return {
+        row.get("task"): {
+            "actual_start_date": row.get("actual_start_date"),
+            "actual_end_date": row.get("actual_end_date"),
+        }
+        for row in rows
+        if row.get("task")
+    }
+
+
+def _format_date(value):
+    """Format a date/datetime for the notification table."""
+    if not value:
+        return "-"
+
+    try:
+        return escape(str(formatdate(value, "dd-MM-yyyy")))
+    except Exception:
+        return escape(str(value))
 
 
 def _add_email_recipient(recipients, user):
@@ -303,17 +628,40 @@ def _add_reporting_manager_email(recipients, user):
     _add_email_recipient(recipients, manager_user)
 
 
-def _already_emailed_addresses(task_name, emails):
+def _get_latest_assignment_time(task_name):
+    """Return the creation time of the latest active Task assignment."""
+    rows = frappe.get_all(
+        "ToDo",
+        filters={
+            "reference_type": "Task",
+            "reference_name": task_name,
+            "allocated_to": ["is", "set"],
+            "status": ACTIVE_TODO,
+        },
+        fields=["creation"],
+        order_by="creation desc",
+        limit_page_length=1,
+    )
+
+    return rows[0].get("creation") if rows else None
+
+
+def _already_emailed_addresses(task_name, emails, since=None):
     """Return emails that already have a queued email for this Task."""
     if not emails:
         return set()
 
+    queue_filters = {
+        "reference_doctype": "Task",
+        "reference_name": task_name,
+    }
+
+    if since:
+        queue_filters["creation"] = [">=", since]
+
     queues = frappe.get_all(
         "Email Queue",
-        filters={
-            "reference_doctype": "Task",
-            "reference_name": task_name,
-        },
+        filters=queue_filters,
         pluck="name",
     )
 
@@ -383,97 +731,296 @@ def _project_manager_fields(meta):
     return [f for f in fields if meta.get_field(f)]
 
 
-def build_email_message(task, project):
-    """Build a professional HTML email with a direct Task link."""
+def _build_task_table(tasks, include_actual_dates=True, empty_message=None):
+    """Build the HTML table containing Task details."""
+    rows = ""
 
-    task_url = get_task_url(task)
+    for row in tasks or []:
+        task_name = escape(str(row.get("name") or "-"))
+        project_id = escape(str(row.get("project") or "-"))
+        project_name = escape(
+            str(row.get("project_name") or row.get("project") or "-")
+        )
+        task_subject = escape(
+            str(row.get("subject") or row.get("name") or "-")
+        )
+        status = escape(str(row.get("status") or "-"))
+        expected_start = _format_date(row.get("exp_start_date"))
+        expected_end = _format_date(row.get("exp_end_date"))
+        actual_start = _format_date(row.get("actual_start_date"))
+        actual_end = _format_date(row.get("actual_end_date"))
+        assign_by = escape(str(row.get("assign_by") or "-"))
 
-    task_name = escape(str(task.name or "-"))
-    task_subject = escape(str(task.subject or "-"))
-    project_name = escape(str(project.name or "-"))
-    project_status = escape(str(project.status or "-"))
-    task_status = escape(str(task.status or "-"))
-    priority = escape(str(task.get("priority") or "-"))
+        task_url = escape(
+            str(frappe.utils.get_url_to_form("Task", row.get("name"))),
+            quote=True,
+        )
 
-    expected_end_date = task.get("exp_end_date") or "-"
-    expected_end_date = escape(str(expected_end_date))
+        actual_cells = ""
 
-    rows = [
-        ("Task ID", task_name),
-        ("Task Name", task_subject),
-        ("Project", project_name),
-        ("Project Status", project_status),
-        ("Task Status", task_status),
-        ("Priority", priority),
-        ("Expected End Date", expected_end_date),
-    ]
+        if include_actual_dates:
+            actual_cells = f"""
+                <td style="border:1px solid #d9dee7;padding:8px 10px;white-space:nowrap;">
+                    {actual_start}
+                </td>
+                <td style="border:1px solid #d9dee7;padding:8px 10px;white-space:nowrap;">
+                    {actual_end}
+                </td>
+            """
 
-    table_rows = "".join(
-        f"""
-        <tr>
-            <td style="padding:10px; border:1px solid #dddddd;
-                       background-color:#f7f9fc; font-weight:bold;">
-                {label}
-            </td>
-            <td style="padding:10px; border:1px solid #dddddd;">
-                {value}
-            </td>
-        </tr>
+        rows += f"""
+            <tr>
+                <td style="border:1px solid #d9dee7;padding:8px 10px;white-space:nowrap;">
+                    <a href="{task_url}"
+                       style="color:#2563eb;text-decoration:underline;">
+                        {task_name}
+                    </a>
+                </td>
+                <td style="border:1px solid #d9dee7;padding:8px 10px;white-space:nowrap;">
+                    {project_id}
+                </td>
+                <td style="border:1px solid #d9dee7;padding:8px 10px;">
+                    {project_name}
+                </td>
+                <td style="border:1px solid #d9dee7;padding:8px 10px;">
+                    {task_subject}
+                </td>
+                <td style="border:1px solid #d9dee7;padding:8px 10px;white-space:nowrap;">
+                    <span style="display:inline-block;padding:3px 10px;
+                                 border-radius:12px;background-color:#dcfce7;
+                                 color:#166534;font-weight:600;">
+                        {status}
+                    </span>
+                </td>
+                <td style="border:1px solid #d9dee7;padding:8px 10px;white-space:nowrap;">
+                    {expected_start}
+                </td>
+                <td style="border:1px solid #d9dee7;padding:8px 10px;white-space:nowrap;">
+                    {expected_end}
+                </td>
+                {actual_cells}
+                <td style="border:1px solid #d9dee7;padding:8px 10px;white-space:nowrap;">
+                    {assign_by}
+                </td>
+            </tr>
         """
-        for label, value in rows
+
+    if not tasks:
+        colspan = 10 if include_actual_dates else 8
+        rows = f"""
+            <tr>
+                <td colspan="{colspan}"
+                    style="border:1px solid #d9dee7;padding:10px;
+                           color:#6b7280;">
+                    {escape(str(empty_message or "-"))}
+                </td>
+            </tr>
+        """
+
+    actual_headers = ""
+
+    if include_actual_dates:
+        actual_headers = """
+            <th style="border:1px solid #d9dee7;padding:8px 10px;
+                       text-align:left;white-space:nowrap;">
+                Actual<br>Start Date
+            </th>
+            <th style="border:1px solid #d9dee7;padding:8px 10px;
+                       text-align:left;white-space:nowrap;">
+                Actual<br>End Date
+            </th>
+        """
+
+    return f"""
+        <table style="
+            width:100%;
+            border-collapse:collapse;
+            margin:10px 0 20px 0;
+            font-family:Arial,Helvetica,sans-serif;
+            font-size:12px;
+            color:#111827;
+        ">
+            <thead>
+                <tr style="background-color:#eef2f9;">
+                    <th style="border:1px solid #d9dee7;padding:8px 10px;
+                               text-align:left;white-space:nowrap;">
+                        Task ID
+                    </th>
+                    <th style="border:1px solid #d9dee7;padding:8px 10px;
+                               text-align:left;white-space:nowrap;">
+                        Project ID
+                    </th>
+                    <th style="border:1px solid #d9dee7;padding:8px 10px;
+                               text-align:left;">
+                        Project Name
+                    </th>
+                    <th style="border:1px solid #d9dee7;padding:8px 10px;
+                               text-align:left;">
+                        Task Name
+                    </th>
+                    <th style="border:1px solid #d9dee7;padding:8px 10px;
+                               text-align:left;">
+                        Status
+                    </th>
+                    <th style="border:1px solid #d9dee7;padding:8px 10px;
+                               text-align:left;white-space:nowrap;">
+                        Expected<br>Start Date
+                    </th>
+                    <th style="border:1px solid #d9dee7;padding:8px 10px;
+                               text-align:left;white-space:nowrap;">
+                        Expected<br>End Date
+                    </th>
+                    {actual_headers}
+                    <th style="border:1px solid #d9dee7;padding:8px 10px;
+                               text-align:left;white-space:nowrap;">
+                        Assigned By
+                    </th>
+                </tr>
+            </thead>
+            <tbody>
+                {rows}
+            </tbody>
+        </table>
+    """
+
+
+def _section_heading(number, title):
+    """Build a numbered section heading for the notification email."""
+    return f"""
+        <div style="margin:18px 0 10px 0;font-size:16px;font-weight:700;
+                    color:#111827;">
+            <span style="display:inline-block;width:24px;height:24px;
+                         line-height:24px;border-radius:50%;
+                         background-color:#1d6fe2;color:#ffffff;
+                         text-align:center;font-size:13px;margin-right:8px;">
+                {number}
+            </span>
+            {title}
+        </div>
+    """
+
+
+def build_email_message(
+    task,
+    project,
+    existing_tasks=None,
+    recipient_role="project_lead",
+    assigned_by=None,
+    employee_name=None,
+    employee_email=None,
+):
+    """Build a professional HTML notification email with Task tables."""
+    if not employee_name and not employee_email:
+        employee_name, employee_email = _get_employee_details(
+            [],
+            fallback_user=task.get("owner"),
+        )
+
+    employee_name = escape(str(employee_name or "-"))
+    employee_email = escape(str(employee_email or "-"))
+
+    if recipient_role == "reporting_manager":
+        greeting = "Dear Reporting Manager,"
+        intro = f"""
+        <p>
+            A new task has been assigned to
+            <b>{employee_name} ({employee_email})</b>.
+        </p>
+
+        <p>
+            For your reference, below is an overview of the
+            employee's existing incomplete tasks across all projects,
+            along with the newly assigned task.
+        </p>
+        """
+        existing_intro = (
+            "The following tasks are currently assigned to the employee:"
+        )
+    else:
+        greeting = "Dear Project Lead,"
+        intro = f"""
+        <p>
+            A new task has been assigned to
+            <b>{employee_name} ({employee_email})</b>
+            under your project.
+        </p>
+
+        <p>
+            Please find below the employee's existing incomplete tasks
+            and the details of the newly assigned task.
+        </p>
+        """
+        existing_intro = (
+            "The following tasks are currently assigned to the employee "
+            "under your project:"
+        )
+
+    new_task_row = frappe._dict(
+        name=task.name,
+        project=task.project,
+        project_name=project.get("project_name") or project.name or task.project,
+        subject=task.get("subject") or task.name,
+        status=task.get("status"),
+        exp_start_date=task.get("exp_start_date"),
+        exp_end_date=task.get("exp_end_date"),
+        assign_by=assigned_by or _get_full_name(task.get("owner")),
     )
 
-    safe_url = escape(task_url, quote=True)
+    existing_table = _build_task_table(
+        existing_tasks or [],
+        include_actual_dates=True,
+        empty_message="No existing incomplete tasks.",
+    )
+    new_task_table = _build_task_table(
+        [new_task_row],
+        include_actual_dates=False,
+    )
 
     return f"""
     <div style="font-family:Arial,Helvetica,sans-serif;
                 color:#333333; font-size:14px; line-height:1.6;">
 
-        <p>Dear Project Lead,</p>
+        <p>{greeting}</p>
+
+        {intro}
+
+        {_section_heading("1", "Existing Task Details")}
+
+        <p>{existing_intro}</p>
+
+        {existing_table}
+
+        {_section_heading("2", "New Task Assignment Details")}
 
         <p>
-            A new task has been created in ERPNext.
-            Please find the task details below.
+            The employee has also been assigned the following task:
         </p>
 
-        <h3 style="color:#24476b;">Task Details</h3>
+        {new_task_table}
 
-        <table style="border-collapse:collapse;
-                      width:100%; max-width:650px;">
-            {table_rows}
-        </table>
-
-        <p style="margin-top:25px;">
-            <a href="{safe_url}"
-               style="background-color:#2490ef;
-                      color:#ffffff;
-                      padding:11px 22px;
-                      text-decoration:none;
-                      border-radius:5px;
-                      display:inline-block;
-                      font-weight:bold;">
-                View Task in ERPNext
-            </a>
+        <p>
+            Each Task ID provides direct access to its respective task
+            in ERPNext.
         </p>
 
         <p>
-            If the button does not work, use the following link:
-            <br>
-            <a href="{safe_url}">{safe_url}</a>
+            This notification is intended to provide visibility into the
+            employee's workload across projects and support effective
+            workload planning.
         </p>
 
-        <p>Please review the task details.</p>
+        <p>Please review the assignments as necessary.</p>
 
         <p>
             Regards,<br>
             <strong>Task Management System</strong><br>
-            <span style="color:#777777;">
-                Powered by ERPNext
-            </span>
+            <em>Automated Notification</em>
         </p>
 
     </div>
     """
+
+
 def get_task_url(task):
     """Generate the direct ERPNext Task form URL."""
     return frappe.utils.get_url_to_form("Task", task.name)
