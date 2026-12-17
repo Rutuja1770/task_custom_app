@@ -6,6 +6,7 @@ const mt_state = {
     to_date: "",
     project: "",
     status: "",
+    employee: "",
     search: "",
     limit: 50,
     offset: 0,
@@ -268,6 +269,63 @@ function mt_table_html(data) {
 }
 
 
+function mt_download(filename, content) {
+    const blob = new Blob([content], {
+        type: "text/csv;charset=utf-8;"
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = filename || "timesheets.csv";
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+
+function mt_export_filtered() {
+    frappe.call({
+        method: `${MY_TIMESHEETS_API}.export_timesheets`,
+        args: {
+            from_date: mt_state.from_date,
+            to_date: mt_state.to_date,
+            project: mt_state.project,
+            status: mt_state.status,
+            employee: mt_state.employee,
+            search: mt_state.search
+        },
+        freeze: true,
+        freeze_message: "Preparing export…",
+        callback: function (r) {
+            if (r.exc || !r.message) {
+                return;
+            }
+
+            const count = Number(r.message.count) || 0;
+
+            if (!count) {
+                frappe.msgprint(
+                    "No timesheet entries found for the selected filters."
+                );
+                return;
+            }
+
+            mt_download(r.message.filename, r.message.content);
+
+            frappe.show_alert({
+                message: `Exported ${count} entries`,
+                indicator: "green"
+            });
+        },
+        error: function () {
+            frappe.msgprint("Could not export timesheets. Please try again.");
+        }
+    });
+}
+
+
 function mt_error_html(message) {
     return `
         <div class="mt-error">
@@ -304,6 +362,30 @@ function mt_fill_projects(projects) {
 }
 
 
+function mt_fill_employees(employees) {
+    if (!mt_root) {
+        return;
+    }
+
+    const $select = mt_root.find("#mt-employee");
+    const current = mt_state.employee;
+
+    let html = '<option value="">All Employees</option>';
+
+    (employees || []).forEach((employee) => {
+        html += `<option value="${mt_escape(employee.name)}">${mt_escape(
+            employee.employee_name || employee.name
+        )}</option>`;
+    });
+
+    $select.html(html);
+
+    if (current) {
+        $select.val(current);
+    }
+}
+
+
 function mt_load() {
     if (!mt_root) {
         return;
@@ -322,6 +404,7 @@ function mt_load() {
             to_date: mt_state.to_date,
             project: mt_state.project,
             status: mt_state.status,
+            employee: mt_state.employee,
             search: mt_state.search,
             limit: mt_state.limit,
             offset: mt_state.offset
@@ -335,8 +418,17 @@ function mt_load() {
             const data = r.message || {};
             mt_state.total_count = Number(data.total_count) || 0;
 
+            if (data.can_view_all) {
+                mt_root
+                    .find(".mt-hero-text p")
+                    .text(
+                        "Review all timesheets logged across projects and tasks."
+                    );
+            }
+
             mt_root.find("#mt-kpis").html(mt_kpi_html(data.summary || {}));
             mt_fill_projects(data.projects);
+            mt_fill_employees(data.employees);
             $wrap.html(mt_table_html(data));
         },
         error: function () {
@@ -363,6 +455,9 @@ function mt_shell_html() {
                 <div class="mt-hero-actions">
                     <button type="button" class="btn btn-default btn-sm" id="mt-refresh">
                         Refresh
+                    </button>
+                    <button type="button" class="btn btn-default btn-sm" id="mt-export">
+                        Export
                     </button>
                     <button type="button" class="btn btn-primary btn-sm" id="mt-back">
                         Back to Dashboard
@@ -414,6 +509,12 @@ function mt_shell_html() {
                                 <option value="Submitted">Submitted</option>
                             </select>
                         </div>
+                        <div class="mt-field">
+                            <label for="mt-employee">Employee</label>
+                            <select id="mt-employee" class="form-control input-sm">
+                                <option value="">All Employees</option>
+                            </select>
+                        </div>
                         <div class="mt-field mt-field--search">
                             <label for="mt-search">Search</label>
                             <input type="search" id="mt-search" class="form-control input-sm"
@@ -444,6 +545,10 @@ function mt_bind_events() {
         mt_load();
     });
 
+    mt_root.on("click", "#mt-export", function () {
+        mt_export_filtered();
+    });
+
     mt_root.on("click", "#mt-back", function () {
         frappe.set_route("task-management");
     });
@@ -453,12 +558,14 @@ function mt_bind_events() {
         mt_state.to_date = "";
         mt_state.project = "";
         mt_state.status = "";
+        mt_state.employee = "";
         mt_state.search = "";
 
         mt_root.find("#mt-from").val("");
         mt_root.find("#mt-to").val("");
         mt_root.find("#mt-project").val("");
         mt_root.find("#mt-status").val("");
+        mt_root.find("#mt-employee").val("");
         mt_root.find("#mt-search").val("");
 
         mt_reset_and_load();
@@ -481,6 +588,11 @@ function mt_bind_events() {
 
     mt_root.on("change", "#mt-status", function () {
         mt_state.status = this.value || "";
+        mt_reset_and_load();
+    });
+
+    mt_root.on("change", "#mt-employee", function () {
+        mt_state.employee = this.value || "";
         mt_reset_and_load();
     });
 

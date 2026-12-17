@@ -1,3 +1,5 @@
+import csv
+import io
 from datetime import timedelta
 
 import frappe
@@ -14,6 +16,21 @@ def _get_employee(user=None):
     )
 
 
+def _can_view_all(user=None):
+    """Level 1 users and Administrator can see every timesheet."""
+    user = user or frappe.session.user
+
+    if user == "Administrator":
+        return True
+
+    try:
+        return bool(
+            frappe.get_cached_value("User", user, "custom_level_1")
+        )
+    except Exception:
+        return False
+
+
 def _status_label(docstatus):
     return {0: "Draft", 1: "Submitted", 2: "Cancelled"}.get(
         int(docstatus or 0), "Draft"
@@ -21,12 +38,17 @@ def _status_label(docstatus):
 
 
 def _base_filters(user, employee):
-    """Restrict to timesheets that belong to the given user."""
+    """Restrict to the given user's timesheets (all for Level 1 / Admin)."""
     conditions = [
         "tsd.parenttype = 'Timesheet'",
         "ts.docstatus < 2",
     ]
-    params = {"user": user}
+    params = {}
+
+    if _can_view_all(user):
+        return conditions, params
+
+    params["user"] = user
 
     owner_conditions = [
         "ts.owner = %(user)s",
@@ -41,22 +63,17 @@ def _base_filters(user, employee):
     return conditions, params
 
 
-@frappe.whitelist()
-def get_my_timesheets(
+def _entry_filter_conditions(
+    base_conditions,
+    base_params,
     from_date=None,
     to_date=None,
     project=None,
     status=None,
+    employee=None,
     search=None,
-    limit=50,
-    offset=0,
 ):
-    """Return the current user's timesheet entries plus summary metrics."""
-    user = frappe.session.user
-    employee = _get_employee(user)
-
-    base_conditions, base_params = _base_filters(user, employee)
-
+    """Apply the toolbar filters on top of the scope conditions."""
     conditions = list(base_conditions)
     params = dict(base_params)
 
@@ -80,6 +97,10 @@ def get_my_timesheets(
         conditions.append("ts.docstatus = %(docstatus)s")
         params["docstatus"] = 1 if status == "Submitted" else 0
 
+    if employee:
+        conditions.append("ts.employee = %(employee_filter)s")
+        params["employee_filter"] = employee
+
     if search:
         conditions.append(
             "("
@@ -93,6 +114,37 @@ def get_my_timesheets(
             ")"
         )
         params["search"] = "%" + search + "%"
+
+    return conditions, params
+
+
+@frappe.whitelist()
+def get_my_timesheets(
+    from_date=None,
+    to_date=None,
+    project=None,
+    status=None,
+    employee=None,
+    search=None,
+    limit=50,
+    offset=0,
+):
+    """Return the current user's timesheet entries plus summary metrics."""
+    user = frappe.session.user
+    own_employee = _get_employee(user)
+
+    base_conditions, base_params = _base_filters(user, own_employee)
+
+    conditions, params = _entry_filter_conditions(
+        base_conditions,
+        base_params,
+        from_date=from_date,
+        to_date=to_date,
+        project=project,
+        status=status,
+        employee=employee,
+        search=search,
+    )
 
     limit = max(1, min(int(limit or 50), 200))
     offset = max(0, int(offset or 0))
@@ -196,6 +248,24 @@ def get_my_timesheets(
         as_dict=True,
     )
 
+    employees = frappe.db.sql(
+        f"""
+        SELECT DISTINCT
+            ts.employee AS name,
+            COALESCE(
+                NULLIF(ts.employee_name, ''),
+                ts.employee
+            ) AS employee_name
+        {from_sql}
+        WHERE {' AND '.join(base_conditions)}
+          AND ts.employee IS NOT NULL
+          AND ts.employee != ''
+        ORDER BY employee_name ASC
+        """,
+        base_params,
+        as_dict=True,
+    )
+
     for row in rows:
         row["hours"] = flt(row.get("hours"))
         row["status"] = _status_label(row.get("docstatus"))
@@ -212,8 +282,119 @@ def get_my_timesheets(
             "projects": int(summary.get("projects") or 0),
         },
         "projects": projects,
+        "employees": employees,
         "total_count": int(totals.get("total_count") or 0),
         "total_hours": flt(totals.get("total_hours")),
-        "employee": employee,
+        "employee": own_employee,
         "user": user,
+        "can_view_all": _can_view_all(user),
+    }
+
+
+@frappe.whitelist()
+def export_timesheets(
+    from_date=None,
+    to_date=None,
+    project=None,
+    status=None,
+    employee=None,
+    search=None,
+):
+    """Return timesheet entries matching the current filters as CSV."""
+    user = frappe.session.user
+    own_employee = _get_employee(user)
+
+    base_conditions, base_params = _base_filters(user, own_employee)
+
+    conditions, params = _entry_filter_conditions(
+        base_conditions,
+        base_params,
+        from_date=from_date,
+        to_date=to_date,
+        project=project,
+        status=status,
+        employee=employee,
+        search=search,
+    )
+
+    from_sql = """
+        FROM `tabTimesheet Detail` tsd
+        INNER JOIN `tabTimesheet` ts ON ts.name = tsd.parent
+        LEFT JOIN `tabTask` t ON t.name = tsd.task
+        LEFT JOIN `tabProject` p ON p.name = tsd.project
+    """
+
+    rows = frappe.db.sql(
+        f"""
+        SELECT
+            tsd.name AS entry,
+            tsd.parent AS timesheet,
+            tsd.task,
+            COALESCE(t.subject, tsd.task) AS task_subject,
+            tsd.project,
+            COALESCE(p.project_name, tsd.project) AS project_name,
+            tsd.activity_type,
+            tsd.hours,
+            tsd.from_time,
+            tsd.to_time,
+            tsd.description,
+            tsd.custom_progress_status AS progress_status,
+            ts.docstatus,
+            ts.creation AS timesheet_created
+        {from_sql}
+        WHERE {' AND '.join(conditions)}
+        ORDER BY COALESCE(tsd.from_time, tsd.creation) DESC,
+                 tsd.creation DESC
+        """,
+        params,
+        as_dict=True,
+    )
+
+    output = io.StringIO()
+    writer = csv.writer(output)
+
+    writer.writerow(
+        [
+            "Date",
+            "From",
+            "To",
+            "Task",
+            "Project",
+            "Activity",
+            "Hours",
+            "Progress",
+            "Work Description",
+            "Timesheet",
+            "Status",
+        ]
+    )
+
+    for row in rows:
+        from_value = row.get("from_time")
+        to_value = row.get("to_time")
+        date_value = from_value
+
+        if not date_value or isinstance(date_value, timedelta):
+            date_value = row.get("timesheet_created")
+
+        writer.writerow(
+            [
+                str(date_value or "")[:10],
+                str(from_value or ""),
+                str(to_value or ""),
+                row.get("task_subject") or row.get("task") or "",
+                row.get("project_name") or row.get("project") or "",
+                row.get("activity_type") or "",
+                flt(row.get("hours")),
+                row.get("progress_status") or "",
+                strip_html(row.get("description") or ""),
+                row.get("timesheet") or "",
+                _status_label(row.get("docstatus")),
+            ]
+        )
+
+    return {
+        "filename": f"timesheets-{today()}.csv",
+        "content": "\ufeff" + output.getvalue(),
+        "count": len(rows),
     }
