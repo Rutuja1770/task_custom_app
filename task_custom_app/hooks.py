@@ -17,6 +17,7 @@ after_migrate = [
     "task_custom_app.patches.add_activity_log_fields.execute",
     "task_custom_app.patches.add_timesheet_work_description_field.execute",
     "task_custom_app.patches.add_task_work_description_field.execute",
+    "task_custom_app.patches.ignore_user_permissions_on_timesheet.execute",
 ]
 
 
@@ -36,6 +37,15 @@ doctype_js = {
 doctype_list_js = {
     "Task": "public/js/list_visibility.js",
     "Project": "public/js/list_visibility.js",
+}
+
+
+permission_query_conditions = {
+    "Timesheet": "task_custom_app.integrations.timesheet_permission.timesheet_query",
+}
+
+has_permission = {
+    "Timesheet": "task_custom_app.integrations.timesheet_permission.timesheet_has_permission",
 }
 
 

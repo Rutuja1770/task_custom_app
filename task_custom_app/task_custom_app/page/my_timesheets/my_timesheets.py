@@ -5,6 +5,12 @@ from datetime import timedelta
 import frappe
 from frappe.utils import flt, getdate, strip_html, today
 
+from task_custom_app.integrations.timesheet_permission import (
+    get_managed_projects,
+    get_visible_employee_names,
+    is_level_1,
+)
+
 
 def _get_employee(user=None):
     """Return the Employee linked to a User (current user by default)."""
@@ -18,17 +24,7 @@ def _get_employee(user=None):
 
 def _can_view_all(user=None):
     """Level 1 users and Administrator can see every timesheet."""
-    user = user or frappe.session.user
-
-    if user == "Administrator":
-        return True
-
-    try:
-        return bool(
-            frappe.get_cached_value("User", user, "custom_level_1")
-        )
-    except Exception:
-        return False
+    return is_level_1(user)
 
 
 def _status_label(docstatus):
@@ -59,8 +55,77 @@ def _base_filters(user, employee):
         owner_conditions.append("ts.employee = %(employee)s")
         params["employee"] = employee
 
+    reporting_employees = get_visible_employee_names(user)
+
+    if reporting_employees:
+        placeholders = []
+
+        for index, report_employee in enumerate(reporting_employees):
+            key = f"reporting_employee_{index}"
+            params[key] = report_employee
+            placeholders.append(f"%({key})s")
+
+        owner_conditions.append(
+            f"ts.employee IN ({', '.join(placeholders)})"
+        )
+
+    managed_projects = get_managed_projects(user)
+
+    if managed_projects:
+        placeholders = []
+
+        for index, project in enumerate(managed_projects):
+            key = f"managed_project_{index}"
+            params[key] = project
+            placeholders.append(f"%({key})s")
+
+        projects_sql = ", ".join(placeholders)
+        owner_conditions.append(f"tsd.project IN ({projects_sql})")
+        owner_conditions.append(f"ts.parent_project IN ({projects_sql})")
+
     conditions.append("(" + " OR ".join(owner_conditions) + ")")
     return conditions, params
+
+
+def _employee_filter_options(
+    user, base_conditions, base_params, from_sql
+):
+    if _can_view_all(user):
+        return frappe.get_all(
+            "Employee",
+            fields=["name", "employee_name"],
+            order_by="employee_name asc",
+            limit_page_length=0,
+        )
+
+    employee_names = set(get_visible_employee_names(user))
+
+    timesheet_employees = frappe.db.sql(
+        f"""
+        SELECT DISTINCT ts.employee AS name
+        {from_sql}
+        WHERE {' AND '.join(base_conditions)}
+          AND ts.employee IS NOT NULL
+          AND ts.employee != ''
+        """,
+        base_params,
+        as_dict=True,
+    )
+
+    employee_names.update(
+        row.name for row in timesheet_employees if row.name
+    )
+
+    if not employee_names:
+        return []
+
+    return frappe.get_all(
+        "Employee",
+        filters={"name": ["in", list(employee_names)]},
+        fields=["name", "employee_name"],
+        order_by="employee_name asc",
+        limit_page_length=0,
+    )
 
 
 def _entry_filter_conditions(
@@ -248,22 +313,8 @@ def get_my_timesheets(
         as_dict=True,
     )
 
-    employees = frappe.db.sql(
-        f"""
-        SELECT DISTINCT
-            ts.employee AS name,
-            COALESCE(
-                NULLIF(ts.employee_name, ''),
-                ts.employee
-            ) AS employee_name
-        {from_sql}
-        WHERE {' AND '.join(base_conditions)}
-          AND ts.employee IS NOT NULL
-          AND ts.employee != ''
-        ORDER BY employee_name ASC
-        """,
-        base_params,
-        as_dict=True,
+    employees = _employee_filter_options(
+        user, base_conditions, base_params, from_sql
     )
 
     for row in rows:
