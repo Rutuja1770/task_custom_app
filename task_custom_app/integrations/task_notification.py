@@ -267,46 +267,49 @@ def _send_outlook_email(task, project, include_assignees=False):
     for email in email_addresses:
         try:
             context = recipient_contexts.get(email, {})
-            is_project_lead = bool(context.get("project_lead"))
+            roles = []
 
-            if is_project_lead:
-                employee_users = set(assigned_users)
-            else:
-                employee_users = set(context.get("employees") or ())
+            if context.get("project_lead"):
+                roles.append(("project_lead", set(assigned_users)))
 
-            existing_tasks = _get_existing_tasks(
-                employee_users,
-                task,
-                same_project=is_project_lead,
-            )
+            manager_users = set(context.get("employees") or ())
 
-            employee_name, employee_email = _get_employee_details(
-                employee_users,
-                fallback_user=task.get("owner"),
-            )
+            if manager_users:
+                roles.append(("reporting_manager", manager_users))
 
-            message = build_email_message(
-                task,
-                project,
-                existing_tasks=existing_tasks,
-                recipient_role=(
-                    "project_lead"
-                    if is_project_lead
-                    else "reporting_manager"
-                ),
-                assigned_by=assigned_by_name,
-                employee_name=employee_name,
-                employee_email=employee_email,
-            )
+            if not roles:
+                roles.append(("reporting_manager", set()))
 
-            frappe.sendmail(
-                recipients=[email],
-                subject=subject,
-                message=message,
-                reference_doctype="Task",
-                reference_name=task.name,
-                now=False,
-            )
+            for recipient_role, employee_users in roles:
+                existing_tasks = _get_existing_tasks(
+                    employee_users,
+                    task,
+                    same_project=recipient_role == "project_lead",
+                )
+
+                employee_name, employee_email = _get_employee_details(
+                    employee_users,
+                    fallback_user=task.get("owner"),
+                )
+
+                message = build_email_message(
+                    task,
+                    project,
+                    existing_tasks=existing_tasks,
+                    recipient_role=recipient_role,
+                    assigned_by=assigned_by_name,
+                    employee_name=employee_name,
+                    employee_email=employee_email,
+                )
+
+                frappe.sendmail(
+                    recipients=[email],
+                    subject=subject,
+                    message=message,
+                    reference_doctype="Task",
+                    reference_name=task.name,
+                    now=False,
+                )
 
         except Exception:
             frappe.log_error(
