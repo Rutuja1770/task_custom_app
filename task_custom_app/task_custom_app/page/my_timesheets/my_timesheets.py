@@ -288,10 +288,10 @@ def get_my_timesheets(
             COUNT(*) AS total_entries,
             COUNT(DISTINCT NULLIF(tsd.project, '')) AS projects
         {from_sql}
-        WHERE {' AND '.join(base_conditions)}
+        WHERE {' AND '.join(conditions)}
         """,
         {
-            **base_params,
+            **params,
             "week_start": week_start,
             "month_start": month_start,
         },
