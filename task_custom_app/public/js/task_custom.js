@@ -1,11 +1,8 @@
-
 frappe.ui.form.on("Task", {
     refresh(frm) {
-        set_customer_field(frm);
-        set_priority_from_status(frm);
-        update_action(frm);
-        calculate_days(frm);
-        calculate_delay(frm);
+        // Only control field visibility during refresh.
+        // Do not update document values here.
+        set_customer_visibility(frm);
     },
 
     status(frm) {
@@ -36,6 +33,22 @@ frappe.ui.form.on("Task", {
     }
 });
 
+// ====================================
+// Safe Derived Field Update
+// ====================================
+
+function set_derived_value(frm, fieldname, value) {
+    const current = frm.doc[fieldname];
+
+    const current_value = current == null ? "" : String(current);
+    const new_value = value == null ? "" : String(value);
+
+    if (current_value === new_value) {
+        return Promise.resolve();
+    }
+
+    return frm.set_value(fieldname, value);
+}
 
 // ====================================
 // Priority from Task Status
@@ -43,9 +56,11 @@ frappe.ui.form.on("Task", {
 
 function set_priority_from_status(frm) {
     if (frm.doc.status === "Completed") {
-        if (frm.doc.custom_task_priority !== "Completed") {
-            frm.set_value("custom_task_priority", "Completed");
-        }
+        return set_derived_value(
+            frm,
+            "custom_task_priority",
+            "Completed"
+        );
     }
 }
 
@@ -54,10 +69,16 @@ function set_priority_from_status(frm) {
 // ====================================
 
 function mark_completed_when_closed(frm) {
-    const value = (frm.doc.custom_task_status || "").trim().toLowerCase();
+    const value = (frm.doc.custom_task_status || "")
+        .trim()
+        .toLowerCase();
 
     if (value === "closed" && frm.doc.status !== "Completed") {
-        frm.set_value("status", "Completed");
+        return set_derived_value(
+            frm,
+            "status",
+            "Completed"
+        );
     }
 }
 
@@ -65,11 +86,38 @@ function mark_completed_when_closed(frm) {
 // Customer from External Project
 // ====================================
 
+function set_customer_visibility(frm) {
+    if (!frm.doc.project) {
+        frm.toggle_display("custom_customer", false);
+        return;
+    }
+
+    frappe.db.get_value(
+        "Project",
+        frm.doc.project,
+        ["project_type"]
+    ).then((r) => {
+        if (!r || !r.message) {
+            frm.toggle_display("custom_customer", false);
+            return;
+        }
+
+        frm.toggle_display(
+            "custom_customer",
+            r.message.project_type === "External"
+        );
+    });
+}
+
 function set_customer_field(frm) {
     if (!frm.doc.project) {
         frm.toggle_display("custom_customer", false);
-        frm.set_value("custom_customer", "");
-        return;
+
+        return set_derived_value(
+            frm,
+            "custom_customer",
+            ""
+        );
     }
 
     frappe.db.get_value(
@@ -79,7 +127,6 @@ function set_customer_field(frm) {
     ).then((r) => {
         if (!r || !r.message) {
             frm.toggle_display("custom_customer", false);
-            frm.set_value("custom_customer", "");
             return;
         }
 
@@ -87,13 +134,20 @@ function set_customer_field(frm) {
 
         if (project.project_type === "External") {
             frm.toggle_display("custom_customer", true);
-            frm.set_value(
+
+            set_derived_value(
+                frm,
                 "custom_customer",
                 project.customer || ""
             );
         } else {
             frm.toggle_display("custom_customer", false);
-            frm.set_value("custom_customer", "");
+
+            set_derived_value(
+                frm,
+                "custom_customer",
+                ""
+            );
         }
     });
 }
@@ -112,12 +166,12 @@ function update_action(frm) {
         "Not Important-Not Urgent": "Hold/Delete"
     };
 
-    frm.set_value(
+    return set_derived_value(
+        frm,
         "custom_action",
         action_map[frm.doc.custom_task_priority] || ""
     );
 }
-
 
 
 
@@ -140,11 +194,13 @@ function get_calendar_date_diff(date1, date2) {
 }
 
 
+// ====================================
 // Days = Today - Expected Start Date
+// ====================================
+
 function calculate_days(frm) {
     if (!frm.doc.exp_start_date) {
-        frm.set_value("custom_days", 0);
-        return;
+        return set_derived_value(frm, "custom_days", 0);
     }
 
     const today = frappe.datetime.get_today();
@@ -154,18 +210,27 @@ function calculate_days(frm) {
         frm.doc.exp_start_date
     );
 
-    frm.set_value("custom_days", Math.max(0, days));
+    return set_derived_value(
+        frm,
+        "custom_days",
+        Math.max(0, days)
+    );
 }
 
-
+// ====================================
 // Delayed By = Today - Expected End Date
+// ====================================
+
 function calculate_delay(frm) {
     if (
         frm.doc.custom_task_priority === "Completed" ||
         !frm.doc.exp_end_date
     ) {
-        frm.set_value("custom_delayed_by", 0);
-        return;
+        return set_derived_value(
+            frm,
+            "custom_delayed_by",
+            0
+        );
     }
 
     const today = frappe.datetime.get_today();
@@ -175,9 +240,12 @@ function calculate_delay(frm) {
         frm.doc.exp_end_date
     );
 
-    frm.set_value("custom_delayed_by", Math.max(0, delay));
+    return set_derived_value(
+        frm,
+        "custom_delayed_by",
+        Math.max(0, delay)
+    );
 }
-
 
 
 // ====================================

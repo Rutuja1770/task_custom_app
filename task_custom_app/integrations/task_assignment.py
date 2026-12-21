@@ -47,7 +47,7 @@ def _ensure_assignment(doctype, name, user):
                 "assign_to": [user],
                 "assigned_by": user,
             },
-            ignore_permissions=True,
+            # ignore_permissions=True,
         )
     except Exception:
         frappe.log_error(
