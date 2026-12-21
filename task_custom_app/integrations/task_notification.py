@@ -50,20 +50,37 @@ def on_todo_created(doc, method=None):
     if getattr(doc, "status", None) == "Closed":
         return
 
-    _enqueue_notification(doc.reference_name, include_assignees=True)
+    _enqueue_notification(
+        doc.reference_name,
+        include_assignees=True,
+        assigned_user=doc.allocated_to,
+        assigned_on=doc.creation,
+    )
 
 
-def _enqueue_notification(task_name, include_assignees):
+def _enqueue_notification(
+    task_name,
+    include_assignees,
+    assigned_user=None,
+    assigned_on=None,
+):
     frappe.enqueue(
         "task_custom_app.integrations.task_notification.process_task_notification",
         queue="short",
         enqueue_after_commit=True,
         task_name=task_name,
         include_assignees=include_assignees,
+        assigned_user=assigned_user,
+        assigned_on=assigned_on,
     )
 
 
-def process_task_notification(task_name, include_assignees=True):
+def process_task_notification(
+    task_name,
+    include_assignees=True,
+    assigned_user=None,
+    assigned_on=None,
+):
     """Notify Project Manager, reporting managers and assigned users."""
     try:
         task = frappe.get_doc("Task", task_name)
@@ -77,7 +94,11 @@ def process_task_notification(task_name, include_assignees=True):
             return
 
         _send_outlook_email(
-            task, project, include_assignees=include_assignees
+            task,
+            project,
+            include_assignees=include_assignees,
+            assigned_user=assigned_user,
+            assigned_on=assigned_on,
         )
 
         recipients = set()
@@ -210,7 +231,13 @@ def add_enabled_user(recipients, user):
         recipients.add(user)
 
 
-def _send_outlook_email(task, project, include_assignees=False):
+def _send_outlook_email(
+    task,
+    project,
+    include_assignees=False,
+    assigned_user=None,
+    assigned_on=None,
+):
     """Email the Project Lead and the reporting managers of assignees.
 
     This runs in addition to the in-system Notification Log. Recipients
@@ -241,18 +268,33 @@ def _send_outlook_email(task, project, include_assignees=False):
         if email not in already_emailed
     }
 
-    if include_assignees and lead_user in recipients:
-        lead_email = recipients[lead_user]
+    if include_assignees:
+        latest_assignment = assigned_on or _get_latest_assignment_time(
+            task.name
+        )
 
-        if lead_email not in email_addresses:
-            latest_assignment = _get_latest_assignment_time(task.name)
-
-            if latest_assignment and not _already_emailed_addresses(
+        if latest_assignment:
+            _add_assignment_recipient(
                 task.name,
-                {lead_email},
-                since=latest_assignment,
-            ):
-                email_addresses.add(lead_email)
+                recipients,
+                lead_user,
+                latest_assignment,
+                email_addresses,
+            )
+
+            manager_user = (
+                _get_reporting_manager_user(assigned_user)
+                if assigned_user
+                else None
+            )
+
+            _add_assignment_recipient(
+                task.name,
+                recipients,
+                manager_user,
+                latest_assignment,
+                email_addresses,
+            )
 
     if not email_addresses:
         return
@@ -629,6 +671,26 @@ def _add_reporting_manager_email(recipients, user):
     )
 
     _add_email_recipient(recipients, manager_user)
+
+
+def _add_assignment_recipient(
+    task_name,
+    recipients,
+    user,
+    since,
+    email_addresses,
+):
+    """Re-add a lead/manager for a new assignment if not already emailed."""
+    if not user or user not in recipients:
+        return
+
+    email = recipients[user]
+
+    if email in email_addresses:
+        return
+
+    if not _already_emailed_addresses(task_name, {email}, since=since):
+        email_addresses.add(email)
 
 
 def _get_latest_assignment_time(task_name):

@@ -58,6 +58,9 @@ doc_events = {
         "before_save": (
             "task_custom_app.integrations.task_notification.on_task_save"
         ),
+        "on_update": [
+            "task_custom_app.integrations.task_status_notification.on_task_status_update",
+        ],
     },
     "Project": {
         "after_insert": [
