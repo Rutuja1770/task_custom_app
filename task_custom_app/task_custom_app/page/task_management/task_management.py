@@ -4,11 +4,26 @@ import frappe
 from frappe.utils import add_days, getdate, today
 
 
+DELAYED_DAYS_EXPR = """(
+    CASE
+        WHEN t.exp_end_date IS NULL
+            OR t.status = 'Completed' THEN 0
+        ELSE GREATEST(0, DATEDIFF(CURDATE(), DATE(t.exp_end_date)))
+    END
+)"""
+
+DAYS_EXPR = """(
+    CASE
+        WHEN t.exp_start_date IS NULL THEN 0
+        ELSE GREATEST(0, DATEDIFF(CURDATE(), DATE(t.exp_start_date)))
+    END
+)"""
+
 DELAY_RANGES = {
-    "1-5 Days": "t.custom_delayed_by BETWEEN 1 AND 5",
-    "6-10 Days": "t.custom_delayed_by BETWEEN 6 AND 10",
-    "11-14 Days": "t.custom_delayed_by BETWEEN 11 AND 14",
-    "15+ Days": "t.custom_delayed_by >= 15",
+    "1-5 Days": f"{DELAYED_DAYS_EXPR} BETWEEN 1 AND 5",
+    "6-10 Days": f"{DELAYED_DAYS_EXPR} BETWEEN 6 AND 10",
+    "11-14 Days": f"{DELAYED_DAYS_EXPR} BETWEEN 11 AND 14",
+    "15+ Days": f"{DELAYED_DAYS_EXPR} >= 15",
 }
 
 PRIORITY_UNASSIGNED = "Unassigned"
@@ -530,9 +545,9 @@ def get_dashboard_data(
         completed_params,
     )[0][0]
 
-    overdue_conditions = conditions + """
+    overdue_conditions = conditions + f"""
         AND t.status NOT IN ('Completed', 'Cancelled')
-        AND COALESCE(t.custom_delayed_by, 0) > 0
+        AND {DELAYED_DAYS_EXPR} > 0
     """
 
     overdue_tasks = frappe.db.sql(
@@ -544,9 +559,9 @@ def get_dashboard_data(
         params,
     )[0][0]
 
-    critical_conditions = conditions + """
+    critical_conditions = conditions + f"""
         AND t.status NOT IN ('Completed', 'Cancelled')
-        AND COALESCE(t.custom_delayed_by, 0) >= 15
+        AND {DELAYED_DAYS_EXPR} >= 15
     """
 
     critical_tasks = frappe.db.sql(
@@ -670,9 +685,9 @@ def get_delayed_tasks(
     )
 
     # Delayed-task lists never contain completed/cancelled tasks.
-    conditions += """
+    conditions += f"""
         AND t.status NOT IN ('Completed', 'Cancelled')
-        AND COALESCE(t.custom_delayed_by, 0) > 0
+        AND {DELAYED_DAYS_EXPR} > 0
     """
 
     if delay_range in DELAY_RANGES:
@@ -686,12 +701,12 @@ def get_delayed_tasks(
             t.status,
             t.priority,
             t.custom_task_priority,
-            t.custom_delayed_by AS delayed_by,
+            {DELAYED_DAYS_EXPR} AS delayed_by,
             t.exp_end_date,
             t.project
         FROM `tabTask` t
         WHERE {conditions}
-        ORDER BY t.custom_delayed_by DESC
+        ORDER BY {DELAYED_DAYS_EXPR} DESC
         """,
         params,
         as_dict=True,
@@ -931,13 +946,13 @@ def get_task_list_data(
         conditions.append(
             "t.status NOT IN ('Completed', 'Cancelled')"
         )
-        conditions.append("COALESCE(t.custom_delayed_by, 0) > 0")
+        conditions.append(f"{DELAYED_DAYS_EXPR} > 0")
 
     elif kpi_view == "critical":
         conditions.append(
             "t.status NOT IN ('Completed', 'Cancelled')"
         )
-        conditions.append("COALESCE(t.custom_delayed_by, 0) >= 15")
+        conditions.append(f"{DELAYED_DAYS_EXPR} >= 15")
 
     elif kpi_view == "today":
         conditions.append(
@@ -975,8 +990,8 @@ def get_task_list_data(
             t.priority,
             t.custom_task_priority,
             t.custom_action,
-            COALESCE(t.custom_delayed_by, 0) AS delayed_by,
-            COALESCE(t.custom_days, 0) AS days,
+            {DELAYED_DAYS_EXPR} AS delayed_by,
+            {DAYS_EXPR} AS days,
             DATE(t.exp_end_date) AS exp_end_date,
             t.project,
             COALESCE(NULLIF(p.project_name, ''), t.project) AS project_name,
@@ -986,7 +1001,7 @@ def get_task_list_data(
         LEFT JOIN `tabProject` p ON p.name = t.project
         WHERE {where}
         ORDER BY
-            COALESCE(t.custom_delayed_by, 0) DESC,
+            {DELAYED_DAYS_EXPR} DESC,
             t.exp_end_date ASC,
             t.name
         LIMIT %(limit)s OFFSET %(offset)s
@@ -1326,7 +1341,7 @@ def get_my_projects(from_date=None, to_date=None):
 
     visible_projects = [project.name for project in projects]
 
-    count_sql = """
+    count_sql = f"""
         SELECT
             t.project,
             COUNT(*) AS total_tasks,
@@ -1336,7 +1351,7 @@ def get_my_projects(from_date=None, to_date=None):
             ) AS open_tasks,
             SUM(
                 CASE WHEN t.status NOT IN ('Completed', 'Cancelled')
-                      AND COALESCE(t.custom_delayed_by, 0) > 0
+                      AND {DELAYED_DAYS_EXPR} > 0
                     THEN 1 ELSE 0 END
             ) AS overdue_tasks
         FROM `tabTask` t

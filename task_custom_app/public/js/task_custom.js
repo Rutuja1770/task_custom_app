@@ -1,8 +1,11 @@
 frappe.ui.form.on("Task", {
     refresh(frm) {
         // Only control field visibility during refresh.
-        // Do not update document values here.
         set_customer_visibility(frm);
+
+        // Refresh derived day counters without marking the form dirty.
+        calculate_days(frm, true);
+        calculate_delay(frm, true);
     },
 
     status(frm) {
@@ -37,7 +40,7 @@ frappe.ui.form.on("Task", {
 // Safe Derived Field Update
 // ====================================
 
-function set_derived_value(frm, fieldname, value) {
+function set_derived_value(frm, fieldname, value, skip_dirty_trigger = false) {
     const current = frm.doc[fieldname];
 
     const current_value = current == null ? "" : String(current);
@@ -47,7 +50,7 @@ function set_derived_value(frm, fieldname, value) {
         return Promise.resolve();
     }
 
-    return frm.set_value(fieldname, value);
+    return frm.set_value(fieldname, value, null, skip_dirty_trigger);
 }
 
 // ====================================
@@ -198,9 +201,9 @@ function get_calendar_date_diff(date1, date2) {
 // Days = Today - Expected Start Date
 // ====================================
 
-function calculate_days(frm) {
+function calculate_days(frm, skip_dirty_trigger = false) {
     if (!frm.doc.exp_start_date) {
-        return set_derived_value(frm, "custom_days", 0);
+        return set_derived_value(frm, "custom_days", 0, skip_dirty_trigger);
     }
 
     const today = frappe.datetime.get_today();
@@ -213,7 +216,8 @@ function calculate_days(frm) {
     return set_derived_value(
         frm,
         "custom_days",
-        Math.max(0, days)
+        Math.max(0, days),
+        skip_dirty_trigger
     );
 }
 
@@ -221,15 +225,16 @@ function calculate_days(frm) {
 // Delayed By = Today - Expected End Date
 // ====================================
 
-function calculate_delay(frm) {
+function calculate_delay(frm, skip_dirty_trigger = false) {
     if (
-        frm.doc.custom_task_priority === "Completed" ||
+        frm.doc.status === "Completed" ||
         !frm.doc.exp_end_date
     ) {
         return set_derived_value(
             frm,
             "custom_delayed_by",
-            0
+            0,
+            skip_dirty_trigger
         );
     }
 
@@ -243,7 +248,8 @@ function calculate_delay(frm) {
     return set_derived_value(
         frm,
         "custom_delayed_by",
-        Math.max(0, delay)
+        Math.max(0, delay),
+        skip_dirty_trigger
     );
 }
 

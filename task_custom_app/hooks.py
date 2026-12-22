@@ -49,15 +49,23 @@ has_permission = {
 }
 
 
+scheduler_events = {
+    "daily": [
+        "task_custom_app.integrations.task_dates.refresh_all_task_days",
+    ],
+}
+
+
 doc_events = {
     "Task": {
         "after_insert": [
             "task_custom_app.integrations.task_notification.on_task_created",
             "task_custom_app.integrations.task_assignment.assign_document_to_creator",
         ],
-        "before_save": (
-            "task_custom_app.integrations.task_notification.on_task_save"
-        ),
+        "before_save": [
+            "task_custom_app.integrations.task_notification.on_task_save",
+            "task_custom_app.integrations.task_dates.update_days_and_delay",
+        ],
         "on_update": [
             "task_custom_app.integrations.task_status_notification.on_task_status_update",
         ],
