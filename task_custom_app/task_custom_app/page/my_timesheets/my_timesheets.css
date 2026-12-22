@@ -144,6 +144,63 @@
     border-color: var(--mt-indigo);
 }
 
+.mt-export-dropdown {
+    position: relative;
+}
+
+.mt-export-dropdown > summary {
+    display: inline-flex;
+    align-items: center;
+    list-style: none;
+    cursor: pointer;
+}
+
+.mt-export-dropdown > summary::-webkit-details-marker {
+    display: none;
+}
+
+.mt-export-caret {
+    width: 0;
+    height: 0;
+    margin: 4px 0 0 7px;
+    border-top: 4px solid currentColor;
+    border-right: 4px solid transparent;
+    border-left: 4px solid transparent;
+}
+
+.mt-export-menu {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    z-index: 20;
+    min-width: 160px;
+    padding: 5px;
+    background: #fff;
+    border: 1px solid var(--mt-border);
+    border-radius: 9px;
+    box-shadow: var(--mt-shadow-lg);
+}
+
+.mt-export-menu button {
+    display: block;
+    width: 100%;
+    padding: 9px 11px;
+    color: var(--mt-text);
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    background: transparent;
+    border: 0;
+    border-radius: 6px;
+}
+
+.mt-export-menu button:hover,
+.mt-export-menu button:focus {
+    color: var(--mt-indigo);
+    background: #f1f5ff;
+    outline: none;
+}
+
 /* ---------- KPI cards ---------- */
 
 .mt-kpis {

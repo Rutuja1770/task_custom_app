@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Timesheet Report — {{ employee_name|e }}</title>
+<style>
+    @page {
+        size: A4 landscape;
+        margin: 0;
+    }
+
+    * {
+        box-sizing: border-box;
+    }
+
+    html,
+    body {
+        margin: 0;
+        padding: 0;
+        background: #FFFFFF;
+    }
+
+    body {
+        font-family: Inter, "Segoe UI", Arial, sans-serif;
+        color: #26364B;
+        font-size: 10px;
+        line-height: 1.35;
+    }
+
+    .report {
+        position: relative;
+        width: 100%;
+        padding: 16px 26px;
+    }
+
+    .header-table {
+        width: 100%;
+        border: 1px solid #DDE3EB;
+        border-top: 3px solid #3822F5;
+        border-collapse: separate;
+        border-spacing: 0;
+        border-radius: 7px;
+        table-layout: fixed;
+    }
+
+    .header-table td {
+        vertical-align: middle;
+        padding: 0;
+    }
+
+    .brand-cell {
+        width: 26%;
+        padding: 8px 12px !important;
+    }
+
+    .title-cell {
+        width: 32%;
+        border-left: 1px solid #DDE3EB;
+        padding-left: 22px !important;
+    }
+
+    .meta-cell {
+        width: 42%;
+        border-left: 1px solid #DDE3EB;
+        padding: 8px 12px !important;
+    }
+
+    .brand-table {
+        border-collapse: collapse;
+    }
+
+    .brand-table td {
+        vertical-align: middle;
+        padding: 0;
+    }
+
+    .brand-mark,
+    .brand-mark svg {
+        display: block;
+        width: 40px;
+        height: 40px;
+    }
+
+    .brand-name {
+        padding-left: 12px !important;
+        font-size: 20px;
+        font-weight: 800;
+        letter-spacing: -0.7px;
+        color: #3822F5;
+        line-height: 1.1;
+    }
+
+    .eyebrow {
+        font-size: 8px;
+        font-weight: 700;
+        letter-spacing: 0.9px;
+        color: #68778B;
+        text-transform: uppercase;
+    }
+
+    .title-cell .eyebrow {
+        color: #3822F5;
+    }
+
+    .report-title {
+        margin: 3px 0 0;
+        font-size: 24px;
+        font-weight: 800;
+        letter-spacing: -0.6px;
+        color: #192D4A;
+        line-height: 1.1;
+    }
+
+    .meta-card {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+
+    .meta-card td {
+        padding: 9px 14px;
+        vertical-align: middle;
+    }
+
+    .meta-card td.meta-divider {
+        width: 1px;
+        padding: 0;
+        border-left: 1px solid #DDE3EB;
+    }
+
+    .meta-value {
+        margin-top: 3px;
+        font-size: 12px;
+        font-weight: 700;
+        color: #1D2D44;
+    }
+
+    .section-divider {
+        border: 0;
+        border-top: 1px solid #DDE3EB;
+        margin: 16px 0 12px;
+    }
+
+    .details-head {
+        width: 100%;
+        border-collapse: collapse;
+        margin-bottom: 8px;
+    }
+
+    .details-head td {
+        padding: 0;
+        vertical-align: bottom;
+    }
+
+    .details-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #1D2D44;
+    }
+
+    .details-count {
+        text-align: right;
+        font-size: 8px;
+        font-weight: 600;
+        letter-spacing: 0.4px;
+        color: #68778B;
+    }
+
+    .entries {
+        width: 100%;
+        border-collapse: collapse;
+        table-layout: fixed;
+    }
+
+    .entries thead {
+        display: table-header-group;
+    }
+
+    .entries th {
+        background: #18345F;
+        color: #FFFFFF;
+        font-size: 9px;
+        font-weight: 700;
+        text-align: left;
+        padding: 9px 7px;
+        border: 0;
+    }
+
+    .entries th:first-child {
+        border-radius: 4px 0 0 4px;
+        padding-left: 12px;
+    }
+
+    .entries th:last-child {
+        border-radius: 0 4px 4px 0;
+    }
+
+    .entries td {
+        padding: 9px 7px;
+        font-size: 8.5px;
+        color: #26364B;
+        border-bottom: 1px solid #E9EDF3;
+        vertical-align: middle;
+        word-wrap: break-word;
+        overflow-wrap: break-word;
+    }
+
+    .entries td:first-child {
+        padding-left: 12px;
+        color: #68778B;
+    }
+
+    .entries tr.alt td {
+        background: #F8FAFD;
+    }
+
+    .entries td.strong {
+        font-weight: 700;
+        color: #1D2D44;
+    }
+
+    .entries tr.total-row td {
+        background: #F5F7FA;
+        border-top: 1px solid #DDE3EB;
+        border-bottom: 0;
+        padding-top: 11px;
+        padding-bottom: 11px;
+    }
+
+    .total-label {
+        font-size: 8.5px;
+        font-weight: 700;
+        letter-spacing: 0.6px;
+        color: #34445A;
+        text-transform: uppercase;
+    }
+
+    .total-value {
+        font-size: 11px;
+        font-weight: 800;
+        color: #1D2D44;
+    }
+
+    .badge {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 999px;
+        font-size: 8px;
+        font-weight: 700;
+        line-height: 1.25;
+        white-space: nowrap;
+    }
+
+    .badge-neutral {
+        background: #EEF1F5;
+        color: #5B6878;
+    }
+
+    .badge-blue {
+        background: #EAF1FF;
+        color: #365EA8;
+    }
+
+    .badge-green {
+        background: #E9F5EC;
+        color: #34734B;
+    }
+
+    .badge-amber {
+        background: #FFF3DD;
+        color: #9A6715;
+    }
+
+    .badge-red {
+        background: #FDECEC;
+        color: #B42318;
+    }
+
+    .footer-divider {
+        border: 0;
+        border-top: 1px solid #DDE3EB;
+        margin: 16px 0 9px;
+    }
+
+    .footer-table {
+        width: 100%;
+        border-collapse: collapse;
+    }
+
+    .footer-table td {
+        padding: 0;
+        vertical-align: middle;
+    }
+
+    .footer-generated {
+        font-size: 9px;
+        color: #68778B;
+    }
+
+    .footer-generated strong {
+        color: #34445A;
+    }
+
+    .footer-brand {
+        text-align: right;
+        font-size: 10px;
+        font-weight: 700;
+        color: #3822F5;
+    }
+
+    .footer-period {
+        margin: 4px 0 0;
+        font-size: 8px;
+        color: #8793A3;
+    }
+</style>
+</head>
+<body>
+<div class="report">
+    <table class="header-table">
+        <tr>
+            <td class="brand-cell">
+                <table class="brand-table">
+                    <tr>
+                        <td>
+                            <div class="brand-mark">
+                                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" aria-hidden="true">
+                                    <rect width="800" height="800" fill="#3822F5"/>
+                                    <path d="M164 604 350 196H449L635 604H556L435 454 485 342H419L298 604Z" fill="#FFFFFF"/>
+                                </svg>
+                            </div>
+                        </td>
+                        <td class="brand-name">Assimilate</td>
+                    </tr>
+                </table>
+            </td>
+            <td class="title-cell">
+                <div class="eyebrow">Weekly Work Log</div>
+                <h1 class="report-title">Timesheet Report</h1>
+            </td>
+            <td class="meta-cell">
+                <table class="meta-card">
+                    <tr>
+                        <td>
+                            <div class="eyebrow">Employee</div>
+                            <div class="meta-value">{{ employee_name|e }}</div>
+                        </td>
+                        <td class="meta-divider"></td>
+                        <td>
+                            <div class="eyebrow">Reporting Period</div>
+                            <div class="meta-value">{{ period_label|e }}</div>
+                        </td>
+                    </tr>
+                </table>
+            </td>
+        </tr>
+    </table>
+
+    <hr class="section-divider">
+    <table class="details-head">
+        <tr>
+            <td class="details-title">Time entry details</td>
+            <td class="details-count">{{ record_count }} RECORDS</td>
+        </tr>
+    </table>
+
+    <table class="entries">
+        <colgroup>
+            <col style="width: 4%;">
+            <col style="width: 8%;">
+            <col style="width: 10%;">
+            <col style="width: 10%;">
+            <col style="width: 12%;">
+            <col style="width: 8%;">
+            <col style="width: 8%;">
+            <col style="width: 5%;">
+            <col style="width: 8%;">
+            <col style="width: 15%;">
+            <col style="width: 7%;">
+            <col style="width: 5%;">
+        </colgroup>
+        <thead>
+            <tr>
+                <th>Sr No</th>
+                <th>Date</th>
+                <th>From</th>
+                <th>To</th>
+                <th>Task</th>
+                <th>Project</th>
+                <th>Activity</th>
+                <th>Hours</th>
+                <th>Progress</th>
+                <th>Work Description</th>
+                <th>Timesheet</th>
+                <th>Status</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in rows %}
+            <tr{% if row.alt %} class="alt"{% endif %}>
+                <td>{{ row.index|e }}</td>
+                <td class="strong">{{ row.date|e }}</td>
+                <td>{{ row.from_display|e }}</td>
+                <td>{{ row.to_display|e }}</td>
+                <td class="strong">{{ row.task|e }}</td>
+                <td>{{ row.project|e }}</td>
+                <td>{{ row.activity|e }}</td>
+                <td class="strong">{{ row.hours|e }}</td>
+                <td>
+                    {% if row.progress %}
+                    <span class="badge badge-{{ row.progress_tone|e }}">{{ row.progress|e }}</span>
+                    {% else %}
+                    —
+                    {% endif %}
+                </td>
+                <td>
+                    {% if row.description %}
+                    {{ row.description|e }}
+                    {% else %}
+                    —
+                    {% endif %}
+                </td>
+                <td>{{ row.timesheet|e }}</td>
+                <td>
+                    <span class="badge badge-{{ row.status_tone|e }}">{{ row.status|e }}</span>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        <tfoot>
+            <tr class="total-row">
+                <td colspan="4"></td>
+                <td class="total-label">Total</td>
+                <td colspan="2"></td>
+                <td class="total-value">{{ total_hours }} hrs</td>
+                <td colspan="4"></td>
+            </tr>
+        </tfoot>
+    </table>
+
+    <hr class="footer-divider">
+    <table class="footer-table">
+        <tr>
+            <td class="footer-generated">
+                Generated on <strong>{{ generated_on|e }}</strong>
+            </td>
+            <td class="footer-brand">Assimilate Technologies</td>
+        </tr>
+        <tr>
+            <td colspan="2" class="footer-period">
+                Timesheet report · {{ period_label|e }}
+            </td>
+        </tr>
+    </table>
+</div>
+</body>
+</html>

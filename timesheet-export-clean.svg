@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="630" viewBox="0 0 1800 630" role="img" aria-labelledby="title description">
+  <title id="title">Timesheet Report — Assimilate</title>
+  <desc id="description">A clean timesheet report for demo covering December 9 to 21, 2026, with three entries totaling 50 hours.</desc>
+  <defs>
+    <style>
+      text { font-family: Inter, "Segoe UI", Arial, sans-serif; }
+      .eyebrow { font-size: 12px; font-weight: 700; letter-spacing: 1.1px; fill: #68778B; }
+      .small { font-size: 14px; fill: #68778B; }
+      .tablehead { font-size: 14px; font-weight: 700; fill: #FFFFFF; }
+      .cell { font-size: 14px; fill: #26364B; }
+      .cellstrong { font-size: 14px; font-weight: 650; fill: #1D2D44; }
+    </style>
+  </defs>
+
+  <rect width="1800" height="630" fill="#FFFFFF"/>
+  <rect x="68" y="48" width="1664" height="82" rx="8" fill="#FFFFFF" stroke="#DDE3EB"/>
+  <g transform="translate(68 48)">
+    <rect width="64" height="64" fill="#3822F5"/>
+    <path d="M13.12 48.32 28 15.68H35.92L50.8 48.32H44.48L34.8 36.32 38.8 27.36H33.52L23.84 48.32Z" fill="#FFFFFF"/>
+    <text x="82" y="43" font-size="31" font-weight="750" letter-spacing="-1.2" fill="#3822F5">Assimilate</text>
+  </g>
+
+  <line x1="394" y1="48" x2="394" y2="130" stroke="#DDE3EB" stroke-width="1.5"/>
+  <line x1="1128" y1="48" x2="1128" y2="130" stroke="#DDE3EB" stroke-width="1.5"/>
+  <text x="432" y="70" class="eyebrow" fill="#3822F5">WEEKLY WORK LOG</text>
+  <text x="432" y="108" font-size="34" font-weight="750" letter-spacing="-0.8" fill="#192D4A">Timesheet Report</text>
+
+  <g transform="translate(1128 48)">
+    <text x="22" y="31" class="eyebrow">EMPLOYEE</text>
+    <text x="22" y="59" font-size="17" font-weight="700" fill="#1D2D44">demo</text>
+    <line x1="276" y1="15" x2="276" y2="67" stroke="#DDE3EB"/>
+    <text x="300" y="31" class="eyebrow">REPORTING PERIOD</text>
+    <text x="300" y="59" font-size="17" font-weight="700" fill="#1D2D44">9–21 December 2026</text>
+  </g>
+
+  <line x1="68" y1="154" x2="1732" y2="154" stroke="#DDE3EB"/>
+  <text x="68" y="193" font-size="20" font-weight="700" fill="#1D2D44">Time entry details</text>
+  <text x="1732" y="193" text-anchor="end" font-size="13" font-weight="700" letter-spacing=".7" fill="#68778B">3 RECORDS</text>
+
+  <g transform="translate(68 212)">
+    <rect width="1664" height="52" rx="5" fill="#18345F"/>
+    <text x="22" y="33" class="tablehead">Sr No</text>
+    <text x="62" y="33" class="tablehead">Date</text>
+    <text x="192" y="33" class="tablehead">From</text>
+    <text x="352" y="33" class="tablehead">To</text>
+    <text x="512" y="33" class="tablehead">Task</text>
+    <text x="712" y="33" class="tablehead">Project</text>
+    <text x="837" y="33" class="tablehead">Activity</text>
+    <text x="982" y="33" class="tablehead">Hours</text>
+    <text x="1057" y="33" class="tablehead">Progress</text>
+    <text x="1177" y="33" class="tablehead">Work Description</text>
+    <text x="1417" y="33" class="tablehead">Timesheet</text>
+    <text x="1577" y="33" class="tablehead">Status</text>
+  </g>
+
+  <g transform="translate(68 264)">
+    <rect width="1664" height="58" fill="#FFFFFF"/>
+    <rect y="57" width="1664" height="1" fill="#E9EDF3"/>
+    <text x="22" y="36" class="small">01</text>
+    <text x="62" y="36" class="cellstrong">21 Dec 2026</text>
+    <text x="192" y="36" class="cell">21 Dec 2026 10:21</text>
+    <text x="352" y="36" class="cell">21 Dec 2026 12:21</text>
+    <text x="512" y="36" class="cellstrong">TASK-2026-00150</text>
+    <text x="712" y="36" class="cell">ERP bot</text>
+    <text x="837" y="36" class="cell">Communication</text>
+    <text x="982" y="36" class="cellstrong">2</text>
+    <rect x="1057" y="15" width="64" height="28" rx="14" fill="#EEF1F5"/>
+    <text x="1089" y="34" text-anchor="middle" font-size="12" font-weight="650" fill="#5B6878">Closed</text>
+    <text x="1177" y="36" class="cell">—</text>
+    <text x="1417" y="36" class="cell">TS-2026-00049</text>
+    <rect x="1574" y="15" width="80" height="28" rx="14" fill="#E7F4EC"/>
+    <text x="1614" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#34734B">Submitted</text>
+  </g>
+
+  <g transform="translate(68 322)">
+    <rect width="1664" height="58" fill="#F8FAFD"/>
+    <rect y="57" width="1664" height="1" fill="#E9EDF3"/>
+    <text x="22" y="36" class="small">02</text>
+    <text x="62" y="36" class="cellstrong">14 Dec 2026</text>
+    <text x="192" y="36" class="cell">14 Dec 2026 12:28</text>
+    <text x="352" y="36" class="cell">15 Dec 2026 12:28</text>
+    <text x="512" y="36" class="cellstrong">TASK-2026-00151</text>
+    <text x="712" y="36" class="cell">ERP bot</text>
+    <text x="837" y="36" class="cell">Execution</text>
+    <text x="982" y="36" class="cellstrong">24</text>
+    <rect x="1057" y="15" width="64" height="28" rx="14" fill="#EEF1F5"/>
+    <text x="1089" y="34" text-anchor="middle" font-size="12" font-weight="650" fill="#5B6878">Closed</text>
+    <text x="1177" y="36" class="cell">—</text>
+    <text x="1417" y="36" class="cell">TS-2026-00050</text>
+    <rect x="1584" y="15" width="60" height="28" rx="14" fill="#FFF3DD"/>
+    <text x="1614" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#9A6715">Draft</text>
+  </g>
+
+  <g transform="translate(68 380)">
+    <rect width="1664" height="58" fill="#FFFFFF"/>
+    <rect y="57" width="1664" height="1" fill="#E9EDF3"/>
+    <text x="22" y="36" class="small">03</text>
+    <text x="62" y="36" class="cellstrong">09 Dec 2026</text>
+    <text x="192" y="36" class="cell">09 Dec 2026 15:20</text>
+    <text x="352" y="36" class="cell">10 Dec 2026 15:20</text>
+    <text x="512" y="36" class="cellstrong">TASK-2026-00161</text>
+    <text x="712" y="36" class="cell">—</text>
+    <text x="837" y="36" class="cell">Communication</text>
+    <text x="982" y="36" class="cellstrong">24</text>
+    <rect x="1057" y="15" width="93" height="28" rx="14" fill="#EAF1FF"/>
+    <text x="1103" y="34" text-anchor="middle" font-size="12" font-weight="650" fill="#365EA8">Completed</text>
+    <text x="1177" y="36" class="cell">—</text>
+    <text x="1417" y="36" class="cell">TS-2026-00056</text>
+    <rect x="1584" y="15" width="60" height="28" rx="14" fill="#FFF3DD"/>
+    <text x="1614" y="34" text-anchor="middle" font-size="12" font-weight="700" fill="#9A6715">Draft</text>
+  </g>
+
+  <rect x="68" y="438" width="1664" height="50" fill="#F5F7FA"/>
+  <line x1="68" y1="438" x2="1732" y2="438" stroke="#DDE3EB"/>
+  <text x="512" y="469" font-size="13" font-weight="700" letter-spacing=".8" fill="#34445A">TOTAL</text>
+  <text x="982" y="469" font-size="16" font-weight="750" fill="#1D2D44">50 hrs</text>
+
+  <line x1="68" y1="510" x2="1732" y2="510" stroke="#DDE3EB"/>
+  <text x="68" y="542" class="small">Generated on <tspan font-weight="700" fill="#34445A">22 Dec 2026 at 15:32</tspan></text>
+  <text x="1732" y="542" text-anchor="end" font-size="14" font-weight="700" fill="#3822F5">Assimilate Technologies</text>
+  <text x="68" y="570" font-size="12" fill="#8793A3">Timesheet report · 9–21 December 2026</text>
+</svg>

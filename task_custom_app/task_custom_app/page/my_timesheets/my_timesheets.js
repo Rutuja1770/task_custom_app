@@ -269,15 +269,22 @@ function mt_table_html(data) {
 }
 
 
-function mt_download(filename, content) {
-    const blob = new Blob([content], {
-        type: "text/csv;charset=utf-8;"
+function mt_download_base64(filename, content, content_type) {
+    const binary = atob(content || "");
+    const bytes = new Uint8Array(binary.length);
+
+    for (let index = 0; index < binary.length; index += 1) {
+        bytes[index] = binary.charCodeAt(index);
+    }
+
+    const blob = new Blob([bytes], {
+        type: content_type
     });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
 
     link.href = url;
-    link.download = filename || "timesheets.csv";
+    link.download = filename;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -285,9 +292,27 @@ function mt_download(filename, content) {
 }
 
 
-function mt_export_filtered() {
+function mt_download_pdf(filename, content) {
+    mt_download_base64(filename || "timesheet-report.pdf", content, "application/pdf");
+}
+
+
+function mt_download_excel(filename, content) {
+    mt_download_base64(
+        filename || "timesheet-report.xlsx",
+        content,
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    );
+}
+
+
+function mt_export(format) {
+    const is_pdf = format === "pdf";
+    const file_type = is_pdf ? "PDF" : "Excel";
+    const method = is_pdf ? "export_timesheets_pdf" : "export_timesheets_excel";
+
     frappe.call({
-        method: `${MY_TIMESHEETS_API}.export_timesheets`,
+        method: `${MY_TIMESHEETS_API}.${method}`,
         args: {
             from_date: mt_state.from_date,
             to_date: mt_state.to_date,
@@ -297,9 +322,14 @@ function mt_export_filtered() {
             search: mt_state.search
         },
         freeze: true,
-        freeze_message: "Preparing export…",
+        freeze_message: __("Preparing {0} export…", [file_type]),
         callback: function (r) {
             if (r.exc || !r.message) {
+                frappe.msgprint(
+                    __("Could not export timesheets as {0}. Please try again.", [
+                        file_type
+                    ])
+                );
                 return;
             }
 
@@ -312,15 +342,23 @@ function mt_export_filtered() {
                 return;
             }
 
-            mt_download(r.message.filename, r.message.content);
+            if (is_pdf) {
+                mt_download_pdf(r.message.filename, r.message.content);
+            } else {
+                mt_download_excel(r.message.filename, r.message.content);
+            }
 
             frappe.show_alert({
-                message: `Exported ${count} entries`,
+                message: __("Exported {0} entries", [count]),
                 indicator: "green"
             });
         },
         error: function () {
-            frappe.msgprint("Could not export timesheets. Please try again.");
+            frappe.msgprint(
+                __("Could not export timesheets as {0}. Please try again.", [
+                    file_type
+                ])
+            );
         }
     });
 }
@@ -456,9 +494,20 @@ function mt_shell_html() {
                     <button type="button" class="btn btn-default btn-sm" id="mt-refresh">
                         Refresh
                     </button>
-                    <button type="button" class="btn btn-default btn-sm" id="mt-export">
-                        Export
-                    </button>
+                    <details class="mt-export-dropdown">
+                        <summary class="btn btn-default btn-sm" id="mt-export"
+                            aria-haspopup="true">
+                            Export <span class="mt-export-caret"></span>
+                        </summary>
+                        <div class="mt-export-menu">
+                            <button type="button" data-export-format="pdf" role="menuitem">
+                                Export PDF
+                            </button>
+                            <button type="button" data-export-format="excel" role="menuitem">
+                                Export Excel
+                            </button>
+                        </div>
+                    </details>
                     <button type="button" class="btn btn-primary btn-sm" id="mt-back">
                         Back to Dashboard
                     </button>
@@ -545,8 +594,14 @@ function mt_bind_events() {
         mt_load();
     });
 
-    mt_root.on("click", "#mt-export", function () {
-        mt_export_filtered();
+    mt_root.on("click", ".mt-export-menu [data-export-format]", function () {
+        const dropdown = this.closest(".mt-export-dropdown");
+
+        if (dropdown) {
+            dropdown.open = false;
+        }
+
+        mt_export(this.dataset.exportFormat);
     });
 
     mt_root.on("click", "#mt-back", function () {
