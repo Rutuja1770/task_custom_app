@@ -19,6 +19,14 @@ import frappe
 from frappe import _
 from frappe.utils import flt, get_datetime, time_diff_in_hours
 
+TASK_ACTION_BY_PRIORITY = {
+    "Completed": "Bravo!!",
+    "Important-Urgent": "Do it First",
+    "Important-Not Urgent": "Schedule it",
+    "Not Important-Urgent": "Delegate it",
+    "Not Important-Not Urgent": "Hold/Delete",
+}
+
 
 # ---------------------------------------------------------------------------
 # helpers
@@ -284,6 +292,11 @@ def save_progress_update(
         task_doc.custom_task_status = progress_status
 
         if (progress_status or "").strip().lower() == "closed":
+            task_doc.custom_task_priority = "Completed"
+            task_doc.custom_action = TASK_ACTION_BY_PRIORITY[
+                task_doc.custom_task_priority
+            ]
+
             # "Closed" progress status completes the task and runs the normal
             # completion hooks (completed_by/on, assignments, progress = 100).
             if task_doc.status != "Completed":
@@ -291,7 +304,13 @@ def save_progress_update(
                 task_doc.save()
             else:
                 frappe.db.set_value(
-                    "Task", task_doc.name, "custom_task_status", progress_status
+                    "Task",
+                    task_doc.name,
+                    {
+                        "custom_task_status": progress_status,
+                        "custom_task_priority": task_doc.custom_task_priority,
+                        "custom_action": task_doc.custom_action,
+                    },
                 )
         else:
             frappe.db.set_value(
