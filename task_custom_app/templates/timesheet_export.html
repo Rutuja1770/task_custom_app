@@ -251,6 +251,19 @@
         white-space: nowrap;
     }
 
+    .entries td:nth-child(9) .badge {
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        padding: 3px 7px;
+        border-radius: 5px;
+        line-height: 1.35;
+        white-space: normal;
+        overflow-wrap: break-word;
+        word-wrap: break-word;
+        text-align: left;
+    }
+
     .badge-neutral {
         background: #EEF1F5;
         color: #5B6878;
@@ -335,7 +348,6 @@
                 </table>
             </td>
             <td class="title-cell">
-                <div class="eyebrow">Weekly Work Log</div>
                 <h1 class="report-title">Timesheet Report</h1>
             </td>
             <td class="meta-cell">
@@ -359,7 +371,7 @@
     <hr class="section-divider">
     <table class="details-head">
         <tr>
-            <td class="details-title">Time entry details</td>
+            <td class="details-title">Timesheet Entry Details</td>
             <td class="details-count">{{ record_count }} RECORDS</td>
         </tr>
     </table>
@@ -368,54 +380,51 @@
         <colgroup>
             <col style="width: 4%;">
             <col style="width: 8%;">
-            <col style="width: 10%;">
-            <col style="width: 10%;">
+            <col style="width: 9%;">
             <col style="width: 12%;">
-            <col style="width: 8%;">
-            <col style="width: 8%;">
-            <col style="width: 5%;">
-            <col style="width: 8%;">
             <col style="width: 15%;">
-            <col style="width: 7%;">
+            <col style="width: 9%;">
+            <col style="width: 15%;">
+            <col style="width: 5%;">
+            <col style="width: 10%;">
+            <col style="width: 8%;">
             <col style="width: 5%;">
         </colgroup>
         <thead>
             <tr>
                 <th>Sr No</th>
-                <th>Date</th>
-                <th>From</th>
-                <th>To</th>
-                <th>Task</th>
                 <th>Project</th>
-                <th>Activity</th>
-                <th>Hours</th>
-                <th>Progress</th>
+                <th>Date</th>
+                <th>Task ID</th>
+                <th>Task Name</th>
+                <th>Activity Type</th>
                 <th>Work Description</th>
-                <th>Timesheet</th>
-                <th>Status</th>
+                <th>Hours Spend</th>
+                <th>Progress Status</th>
+                <th>Timesheet ID</th>
+                <th>Timesheet Status</th>
             </tr>
         </thead>
         <tbody>
             {% for row in rows %}
             <tr{% if row.alt %} class="alt"{% endif %}>
                 <td>{{ row.index|e }}</td>
-                <td class="strong">{{ row.date|e }}</td>
-                <td>{{ row.from_display|e }}</td>
-                <td>{{ row.to_display|e }}</td>
-                <td class="strong">{{ row.task|e }}</td>
                 <td>{{ row.project|e }}</td>
+                <td class="strong">{{ row.date|e }}</td>
+                <td class="strong">{{ row.task_id|e }}</td>
+                <td>{{ row.task_description|e }}</td>
                 <td>{{ row.activity|e }}</td>
-                <td class="strong">{{ row.hours|e }}</td>
                 <td>
-                    {% if row.progress %}
-                    <span class="badge badge-{{ row.progress_tone|e }}">{{ row.progress|e }}</span>
+                    {% if row.description %}
+                    {{ row.description|e }}
                     {% else %}
                     —
                     {% endif %}
                 </td>
+                <td class="strong">{{ row.hours|e }}</td>
                 <td>
-                    {% if row.description %}
-                    {{ row.description|e }}
+                    {% if row.progress %}
+                    <span class="badge badge-{{ row.progress_tone|e }}">{{ row.progress|e }}</span>
                     {% else %}
                     —
                     {% endif %}
@@ -429,11 +438,9 @@
         </tbody>
         <tfoot>
             <tr class="total-row">
-                <td colspan="4"></td>
-                <td class="total-label">Total</td>
-                <td colspan="2"></td>
+                <td colspan="7"></td>
                 <td class="total-value">{{ total_hours }} hrs</td>
-                <td colspan="4"></td>
+                <td colspan="3"></td>
             </tr>
         </tfoot>
     </table>

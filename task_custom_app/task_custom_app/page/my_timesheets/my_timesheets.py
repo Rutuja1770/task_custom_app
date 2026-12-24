@@ -668,8 +668,8 @@ def _get_timesheet_report_context(
             ts.creation AS timesheet_created
         {from_sql}
         WHERE {' AND '.join(conditions)}
-        ORDER BY COALESCE(tsd.from_time, tsd.creation) DESC,
-                 tsd.creation DESC
+        ORDER BY COALESCE(tsd.from_time, tsd.creation) ASC,
+                 tsd.creation ASC
         """,
         params,
         as_dict=True,
@@ -700,8 +700,9 @@ def _get_timesheet_report_context(
                 "date": _format_report_day(date_source),
                 "from_display": _format_report_datetime(from_time, date_source),
                 "to_display": _format_report_datetime(to_time, date_source),
-                "task": raw_row.get("task")
-                or raw_row.get("task_subject")
+                "task_id": raw_row.get("task") or "—",
+                "task_description": raw_row.get("task_subject")
+                or raw_row.get("task")
                 or "—",
                 "project": raw_row.get("project_name")
                 or raw_row.get("project")
@@ -808,7 +809,7 @@ def export_timesheets_excel(
     worksheet.title = "Timesheet Report"
     worksheet.sheet_view.showGridLines = False
 
-    column_widths = [9, 15, 21, 21, 25, 18, 20, 10, 18, 38, 21, 14]
+    column_widths = [6, 14, 12, 15, 22, 14, 28, 9, 20, 15, 13]
     for column, width in enumerate(column_widths, start=1):
         letter = worksheet.cell(row=1, column=column).column_letter
         worksheet.column_dimensions[letter].width = width
@@ -821,7 +822,10 @@ def export_timesheets_excel(
     light_row = "F8FAFD"
     total_fill = "F5F7FA"
 
-    thin_border = Border(bottom=Side(style="thin", color="E9EDF3"))
+    border_side = Side(style="thin", color="D9E2EC")
+    thin_border = Border(
+        left=border_side, right=border_side, top=border_side, bottom=border_side
+    )
     worksheet.merge_cells("A1:A3")
     logo_size = 512
     logo_image = Image.new("RGB", (logo_size, logo_size), f"#{purple}")
@@ -855,20 +859,15 @@ def export_timesheets_excel(
     brand.font = Font(name="Arial", size=19, bold=True, color=purple)
     brand.alignment = Alignment(vertical="center", indent=1)
 
-    worksheet.merge_cells("D1:F1")
-    heading = worksheet["D1"]
-    heading.value = "WEEKLY WORK LOG"
-    heading.font = Font(name="Arial", size=9, bold=True, color=purple)
-    heading.alignment = Alignment(vertical="center")
-    worksheet.merge_cells("D2:F3")
-    report_title = worksheet["D2"]
+    worksheet.merge_cells("D1:F3")
+    report_title = worksheet["D1"]
     report_title.value = "Timesheet Report"
     report_title.font = Font(name="Arial", size=18, bold=True, color=dark_text)
     report_title.alignment = Alignment(vertical="center")
 
     for label_range, label in (
         ("G1:I1", "EMPLOYEE"),
-        ("J1:L1", "REPORTING PERIOD"),
+        ("J1:K1", "REPORTING PERIOD"),
     ):
         worksheet.merge_cells(label_range)
         cell = worksheet[label_range.split(":")[0]]
@@ -878,7 +877,7 @@ def export_timesheets_excel(
 
     for value_range, value in (
         ("G2:I3", context["employee_name"]),
-        ("J2:L3", context["period_label"]),
+        ("J2:K3", context["period_label"]),
     ):
         worksheet.merge_cells(value_range)
         cell = worksheet[value_range.split(":")[0]]
@@ -890,13 +889,13 @@ def export_timesheets_excel(
     header_border = Side(style="thin", color=border_color)
     header_top = Side(style="medium", color=purple)
     for row_number in range(1, 4):
-        for column in range(1, 13):
+        for column in range(1, 12):
             cell = worksheet.cell(row=row_number, column=column)
             cell.border = Border(
                 left=header_border if column == 1 else cell.border.left,
                 right=(
                     header_border
-                    if column in (3, 6, 9, 12)
+                    if column in (3, 6, 9, 11)
                     else cell.border.right
                 ),
                 top=header_top if row_number == 1 else cell.border.top,
@@ -914,10 +913,10 @@ def export_timesheets_excel(
 
     worksheet.merge_cells("A5:F5")
     details_title = worksheet["A5"]
-    details_title.value = "Time entry details"
+    details_title.value = "Timesheet Entry Details"
     details_title.font = Font(name="Arial", size=12, bold=True, color=dark_text)
     details_title.alignment = Alignment(vertical="center")
-    worksheet.merge_cells("G5:L5")
+    worksheet.merge_cells("G5:K5")
     record_count = worksheet["G5"]
     record_count.value = f"{context['record_count']} RECORDS"
     record_count.font = Font(name="Arial", size=8, bold=True, color=muted_text)
@@ -926,25 +925,31 @@ def export_timesheets_excel(
 
     headers = [
         "Sr No",
-        "Date",
-        "From",
-        "To",
-        "Task",
         "Project",
-        "Activity",
-        "Hours",
-        "Progress",
+        "Date",
+        "Task ID",
+        "Task Name",
+        "Activity Type",
         "Work Description",
-        "Timesheet",
-        "Status",
+        "Hours Spend",
+        "Progress Status",
+        "Timesheet ID",
+        "Timesheet Status",
     ]
     header_fill = PatternFill("solid", fgColor=navy)
+    header_border = Border(
+        left=Side(style="thin", color=navy),
+        right=Side(style="thin", color=navy),
+        top=Side(style="thin", color=navy),
+        bottom=Side(style="thin", color=navy),
+    )
     for column, value in enumerate(headers, start=1):
         cell = worksheet.cell(row=6, column=column, value=value)
         cell.fill = header_fill
         cell.font = Font(name="Arial", size=9, bold=True, color="FFFFFF")
-        cell.alignment = Alignment(vertical="center", wrap_text=True)
-    worksheet.row_dimensions[6].height = 28
+        cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+        cell.border = header_border
+    worksheet.row_dimensions[6].height = 30
 
     tone_colors = {
         "neutral": ("EEF1F5", "5B6878"),
@@ -958,15 +963,14 @@ def export_timesheets_excel(
         description = row["description"] or "—"
         values = [
             row["index"],
-            row["date"],
-            row["from_display"],
-            row["to_display"],
-            row["task"],
             row["project"],
+            row["date"],
+            row["task_id"],
+            row["task_description"],
             row["activity"],
+            description,
             row["hours_value"],
             row["progress"] or "—",
-            description,
             row["timesheet"],
             row["status"],
         ]
@@ -986,32 +990,50 @@ def export_timesheets_excel(
             cell.font = Font(
                 name="Arial",
                 size=9,
-                bold=column in (2, 5, 8),
-                color=dark_text if column in (2, 5, 8) else "26364B",
+                bold=column in (3, 4, 8),
+                color=dark_text if column in (3, 4, 8) else "26364B",
             )
             cell.alignment = Alignment(
-                horizontal="right" if column == 8 else "left",
+                horizontal=(
+                    "right"
+                    if column == 8
+                    else "center"
+                    if column in (1, 3, 10)
+                    else "left"
+                ),
                 vertical="center",
-                wrap_text=column in (5, 6, 7, 9, 10, 11),
+                wrap_text=column in (2, 5, 6, 7, 9),
             )
 
             if column == 8:
-                cell.number_format = "0.##"
-            elif column in (9, 12):
+                cell.number_format = "General"
+            elif column in (9, 11):
                 tone = row["progress_tone"] if column == 9 else row["status_tone"]
                 fill_color, font_color = tone_colors.get(
                     tone, tone_colors["neutral"]
                 )
                 cell.fill = PatternFill("solid", fgColor=fill_color)
                 cell.font = Font(name="Arial", size=9, bold=True, color=font_color)
-                cell.alignment = Alignment(horizontal="center", vertical="center")
+                cell.alignment = Alignment(
+                    horizontal="center", vertical="center", wrap_text=True
+                )
 
-        description_lines = sum(
-            max(1, (len(line) + 37) // 38)
-            for line in description.splitlines() or [""]
+        wrapped_columns = (
+            (row["project"], 14),
+            (row["task_description"], 22),
+            (row["activity"], 14),
+            (description, 28),
+            (row["progress"] or "—", 20),
+        )
+        row_lines = max(
+            sum(
+                max(1, (len(line) + width - 1) // width)
+                for line in str(value or "").splitlines() or [""]
+            )
+            for value, width in wrapped_columns
         )
         worksheet.row_dimensions[row_number].height = max(
-            32, description_lines * 14 + 10
+            26, row_lines * 13 + 9
         )
 
     total_row = 7 + len(context["rows"])
@@ -1026,13 +1048,14 @@ def export_timesheets_excel(
     total_label.font = Font(name="Arial", size=9, bold=True, color="34445A")
     total_label.alignment = Alignment(horizontal="right", vertical="center")
     total_hours = worksheet.cell(
-        row=total_row, column=8, value=context["total_hours_value"]
+        row=total_row,
+        column=8,
+        value=f"{context['total_hours']} hrs",
     )
     total_hours.fill = PatternFill("solid", fgColor=total_fill)
     total_hours.font = Font(name="Arial", size=11, bold=True, color=dark_text)
-    total_hours.number_format = '0.##" hrs"'
-    total_hours.alignment = Alignment(vertical="center")
-    for column in range(9, 13):
+    total_hours.alignment = Alignment(horizontal="center", vertical="center")
+    for column in range(9, 12):
         cell = worksheet.cell(row=total_row, column=column)
         cell.fill = PatternFill("solid", fgColor=total_fill)
     worksheet.row_dimensions[total_row].height = 28
@@ -1056,7 +1079,7 @@ def export_timesheets_excel(
         start_row=footer_row,
         start_column=7,
         end_row=footer_row,
-        end_column=12,
+        end_column=11,
     )
     footer_brand = worksheet.cell(
         row=footer_row, column=7, value="Assimilate Technologies"
@@ -1066,7 +1089,6 @@ def export_timesheets_excel(
     worksheet.row_dimensions[footer_row].height = 22
 
     worksheet.freeze_panes = "A7"
-    worksheet.auto_filter.ref = f"A6:L{max(6, total_row - 1)}"
     worksheet.sheet_properties.pageSetUpPr.fitToPage = True
     worksheet.page_setup.orientation = "landscape"
     worksheet.page_setup.paperSize = worksheet.PAPERSIZE_A4
@@ -1077,7 +1099,7 @@ def export_timesheets_excel(
     worksheet.page_margins.top = 0.4
     worksheet.page_margins.bottom = 0.4
     worksheet.print_title_rows = "1:6"
-    worksheet.print_area = f"A1:L{footer_row}"
+    worksheet.print_area = f"A1:K{footer_row}"
     workbook.properties.creator = "Assimilate"
 
     output = io.BytesIO()
